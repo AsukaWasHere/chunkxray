@@ -1,0 +1,42 @@
+# Virtual environments
+.venv/
+venv/
+ENV/
+
+# Python bytecode & caches
+__pycache__/
+*.py[cod]
+*$py.class
+*.pyo
+
+# Packaging & build artifacts
+dist/
+build/
+*.egg-info/
+.eggs/
+*.egg
+
+# Linter, typechecker, and test caches
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Local temporary & ChunkXRay model/embedding caches
+tmp/
+.chunkxray_cache/
+
+# Next.js web viewer build/install artifacts
+web/node_modules/
+web/.next/
+web/out/
+web/.env*.local
+
+# Windows & editor metadata
+Thumbs.db
+Desktop.ini
+.vscode/
+.idea/
+*.swp
+*.swo

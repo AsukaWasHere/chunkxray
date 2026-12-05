@@ -1,0 +1,3029 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ChunkXRay X-Ray Report — {{ dataset_name }}</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg-canvas: #09090b;
+      --bg-surface: #111113;
+      --bg-elevated: #18181b;
+      --bg-hover: #1f1f23;
+      --bg-inset: #0c0c0e;
+      --header-bg: rgba(9, 9, 11, 0.88);
+      --border-subtle: #222226;
+      --border-strong: #323238;
+      --text-primary: #fafafa;
+      --text-secondary: #a1a1aa;
+      --text-muted: #71717a;
+      --accent: #fafafa;
+      --accent-fg: #09090b;
+      --bar-neutral: #e4e4e7;
+      --status-pass: #10b981;
+      --status-pass-bg: rgba(16, 185, 129, 0.11);
+      --status-warn: #f59e0b;
+      --status-warn-bg: rgba(245, 158, 11, 0.11);
+      --status-fail: #ef4444;
+      --status-fail-bg: rgba(239, 68, 68, 0.11);
+      --grid-line: rgba(161, 161, 170, 0.16);
+      --tint-0: rgba(56, 189, 248, 0.085);
+      --tint-1: rgba(168, 85, 247, 0.085);
+      --tint-2: rgba(16, 185, 129, 0.085);
+      --tint-3: rgba(245, 158, 11, 0.085);
+      --tint-selected: rgba(250, 250, 250, 0.14);
+      --overlap-bg: rgba(245, 158, 11, 0.09);
+      --shadow-float: 0 12px 32px rgba(0, 0, 0, 0.45);
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Cascadia Mono", monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+      --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    html[data-theme="light"] {
+      color-scheme: light;
+      --bg-canvas: #fafafa;
+      --bg-surface: #ffffff;
+      --bg-elevated: #f4f4f5;
+      --bg-hover: #ececef;
+      --bg-inset: #f4f4f5;
+      --header-bg: rgba(250, 250, 250, 0.90);
+      --border-subtle: #e4e4e7;
+      --border-strong: #d4d4d8;
+      --text-primary: #09090b;
+      --text-secondary: #52525b;
+      --text-muted: #71717a;
+      --accent: #09090b;
+      --accent-fg: #ffffff;
+      --bar-neutral: #18181b;
+      --status-pass: #059669;
+      --status-pass-bg: rgba(5, 150, 105, 0.10);
+      --status-warn: #d97706;
+      --status-warn-bg: rgba(217, 119, 6, 0.10);
+      --status-fail: #dc2626;
+      --status-fail-bg: rgba(220, 38, 38, 0.10);
+      --grid-line: rgba(82, 82, 91, 0.15);
+      --tint-0: rgba(14, 165, 233, 0.11);
+      --tint-1: rgba(139, 92, 246, 0.10);
+      --tint-2: rgba(16, 185, 129, 0.10);
+      --tint-3: rgba(245, 158, 11, 0.11);
+      --tint-selected: rgba(9, 9, 11, 0.12);
+      --overlap-bg: rgba(217, 119, 6, 0.10);
+      --shadow-float: 0 10px 28px rgba(9, 9, 11, 0.10);
+    }
+
+    * {
+      box-sizing: border-box;
+      scrollbar-width: thin;
+      scrollbar-color: var(--border-strong) transparent;
+    }
+
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background: var(--border-strong);
+      border-radius: 999px;
+    }
+
+    ::-webkit-scrollbar-thumb:hover {
+      background: var(--text-muted);
+    }
+
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      background-color: var(--bg-canvas);
+      color: var(--text-primary);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      transition: background-color 180ms var(--ease-out), color 180ms var(--ease-out);
+    }
+
+    .tabular {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .mono {
+      font-family: var(--mono);
+    }
+
+    .topbar-shell {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: var(--header-bg);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    header {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 12px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+    }
+
+    .brand-icon {
+      width: 30px;
+      height: 30px;
+      border-radius: 7px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-strong);
+      display: grid;
+      place-items: center;
+      color: var(--text-primary);
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      font-weight: 600;
+      font-size: 15px;
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      letter-spacing: -0.01em;
+    }
+
+    .version-tag {
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--text-muted);
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-subtle);
+      border-radius: 5px;
+      padding: 1px 6px;
+    }
+
+    .brand-sub {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .meta-line {
+      font-size: 12px;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      background: var(--bg-surface);
+      color: var(--text-secondary);
+      border: 1px solid var(--border-subtle);
+      border-radius: 7px;
+      padding: 5px 11px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: border-color 140ms var(--ease-out), color 140ms var(--ease-out), background-color 140ms var(--ease-out);
+    }
+
+    .btn:hover:not(:disabled) {
+      border-color: var(--border-strong);
+      background: var(--bg-hover);
+      color: var(--text-primary);
+    }
+
+    .btn:disabled {
+      opacity: 0.42;
+      cursor: default;
+    }
+
+    .btn.active {
+      background: var(--accent);
+      color: var(--accent-fg);
+      border-color: var(--accent);
+    }
+
+    .btn-ghost {
+      background: transparent;
+      border-color: transparent;
+      padding: 4px 8px;
+      color: var(--text-secondary);
+    }
+
+    .btn-ghost:hover:not(:disabled) {
+      background: var(--bg-hover);
+      border-color: var(--border-subtle);
+      color: var(--text-primary);
+    }
+
+    nav.tabs {
+      max-width: 1400px;
+      margin: 0 auto;
+      position: relative;
+      display: flex;
+      gap: 4px;
+      padding: 0 24px;
+      flex-wrap: wrap;
+    }
+
+    .tab-btn {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      padding: 10px 12px;
+      cursor: pointer;
+      font-weight: 500;
+      font-size: 13px;
+      transition: color 140ms var(--ease-out);
+    }
+
+    .tab-btn:hover {
+      color: var(--text-primary);
+    }
+
+    .tab-btn.active {
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+
+    #tab-indicator {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      height: 2px;
+      background: var(--text-primary);
+      border-radius: 999px;
+      transition: transform 200ms var(--ease-out), width 200ms var(--ease-out);
+      pointer-events: none;
+    }
+
+    main {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 20px 24px 56px;
+    }
+
+    @keyframes tabEnter {
+      from {
+        opacity: 0;
+        transform: translateY(4px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .tab-panel {
+      display: none;
+    }
+
+    .tab-panel.active {
+      display: block;
+      animation: tabEnter 170ms var(--ease-out);
+    }
+
+    /* Unified 5-cell KPI bar */
+    .kpi-strip {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      margin-bottom: 14px;
+      overflow: hidden;
+    }
+
+    @media (max-width: 1060px) {
+      .kpi-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    }
+
+    @media (max-width: 640px) {
+      .kpi-strip { grid-template-columns: 1fr; }
+    }
+
+    .kpi-cell {
+      padding: 13px 16px;
+      border-right: 1px solid var(--border-subtle);
+      border-bottom: 1px solid transparent;
+      min-width: 0;
+    }
+
+    .kpi-cell:last-child {
+      border-right: none;
+    }
+
+    @media (max-width: 1060px) {
+      .kpi-cell { border-bottom-color: var(--border-subtle); }
+    }
+
+    .kpi-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      color: var(--text-muted);
+      font-size: 11px;
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .kpi-value {
+      margin-top: 5px;
+      font-size: 1.05rem;
+      font-weight: 600;
+      color: var(--text-primary);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      letter-spacing: -0.01em;
+    }
+
+    .kpi-sub {
+      margin-top: 2px;
+      font-size: 11.5px;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .insight-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-left: 2px solid var(--status-pass);
+      border-radius: 8px;
+      padding: 10px 14px;
+      margin-bottom: 16px;
+      font-size: 12.5px;
+      color: var(--text-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      padding: 16px 18px;
+      margin-bottom: 16px;
+    }
+
+    .card-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .card-title {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-primary);
+      letter-spacing: -0.01em;
+    }
+
+    .card-hint {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .svg-chart-wrap {
+      width: 100%;
+      overflow-x: auto;
+    }
+
+    .svg-chart-wrap svg {
+      display: block;
+      width: 100%;
+      height: auto;
+      max-height: 280px;
+    }
+
+    .svg-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      align-items: center;
+      margin-top: 8px;
+      font-size: 11.5px;
+      color: var(--text-muted);
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .dot-6 {
+      width: 6px;
+      height: 6px;
+      border-radius: 999px;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+
+    .chart-tooltip {
+      position: fixed;
+      z-index: 80;
+      pointer-events: none;
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+      border: 1px solid var(--border-strong);
+      border-radius: 7px;
+      padding: 7px 10px;
+      font-size: 11.5px;
+      line-height: 1.45;
+      box-shadow: var(--shadow-float);
+      white-space: pre-line;
+      display: none;
+      font-variant-numeric: tabular-nums;
+      max-width: 280px;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+    }
+
+    .table-wrap.scrollable-many {
+      max-height: 520px;
+    }
+
+    table.data-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    table.data-table thead th {
+      position: sticky;
+      top: 0;
+      z-index: 5;
+      background: var(--bg-elevated);
+      color: var(--text-muted);
+      font-weight: 500;
+      font-size: 11.5px;
+      cursor: pointer;
+      user-select: none;
+      white-space: nowrap;
+      padding: 9px 11px;
+      border-bottom: 1px solid var(--border-subtle);
+      text-align: left;
+      transition: color 130ms var(--ease-out);
+    }
+
+    table.data-table thead th:hover,
+    table.data-table thead th.sorted-col {
+      color: var(--text-primary);
+    }
+
+    table.data-table tbody td {
+      padding: 9px 11px;
+      border-bottom: 1px solid var(--border-subtle);
+      text-align: left;
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    table.data-table tbody tr:last-child td {
+      border-bottom: none;
+    }
+
+    table.data-table tbody tr {
+      cursor: pointer;
+      transition: background-color 120ms var(--ease-out);
+    }
+
+    table.data-table tbody tr:hover {
+      background: var(--bg-hover);
+    }
+
+    tr.best-row td:first-child {
+      box-shadow: inset 2px 0 0 var(--status-pass);
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+
+    .strat-cell {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      color: var(--text-primary);
+      font-weight: 500;
+    }
+
+    .bar-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .bar-track {
+      display: inline-flex;
+      align-items: stretch;
+      width: 52px;
+      height: 3px;
+      background: var(--border-subtle);
+      border-radius: 999px;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    .bar-fill {
+      display: block;
+      height: 100%;
+      background: var(--bar-neutral);
+      border-radius: 999px;
+      transition: width 220ms var(--ease-out);
+    }
+
+    .bar-fill.fill-pass {
+      background: var(--status-pass);
+    }
+
+    .bar-fill.fill-warn {
+      background: var(--status-warn);
+    }
+
+    .bar-fill.fill-fail {
+      background: var(--status-fail);
+    }
+
+    .status-dot-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11.5px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    .pill-subtle {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 7px;
+      border-radius: 5px;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-elevated);
+      color: var(--text-secondary);
+      font-size: 11px;
+      font-weight: 500;
+      white-space: nowrap;
+    }
+
+    .dot-pass { background: var(--status-pass); }
+    .dot-degraded { background: var(--status-warn); }
+    .dot-fail { background: var(--status-fail); }
+
+    .text-pass { color: var(--status-pass); font-weight: 600; }
+    .text-warn { color: var(--status-warn); font-weight: 600; }
+    .text-fail { color: var(--status-fail); font-weight: 600; }
+
+    .cause-cols {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    @media (max-width: 760px) {
+      .cause-cols { grid-template-columns: 1fr; }
+    }
+
+    .cause-col-box {
+      border-top: 1px solid var(--border-subtle);
+      padding-top: 10px;
+    }
+
+    .kv-line-list {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .kv-line-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 12px;
+      padding: 7px 0;
+      border-bottom: 1px solid var(--border-subtle);
+      font-size: 12.5px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .kv-line-row:last-child {
+      border-bottom: none;
+    }
+
+    select, input[type="search"] {
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      border: 1px solid var(--border-subtle);
+      border-radius: 7px;
+      padding: 6px 10px;
+      font-size: 12.5px;
+      font-family: var(--sans);
+    }
+
+    select:focus, input[type="search"]:focus {
+      outline: none;
+      border-color: var(--border-strong);
+    }
+
+    /* Tab 2: Document X-Ray Map */
+    .xray-toolbar {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      padding: 10px 14px;
+      margin-bottom: 10px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .toolbar-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .toolbar-label {
+      font-size: 12px;
+      color: var(--text-muted);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+
+    .seg-control {
+      display: inline-flex;
+      flex-wrap: wrap;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+      padding: 2px;
+      gap: 2px;
+    }
+
+    .strat-seg-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: transparent;
+      color: var(--text-secondary);
+      border: 1px solid transparent;
+      border-radius: 6px;
+      padding: 4px 9px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background-color 130ms var(--ease-out), color 130ms var(--ease-out);
+    }
+
+    .strat-seg-btn:hover {
+      color: var(--text-primary);
+    }
+
+    .strat-seg-btn.active {
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      border-color: var(--border-subtle);
+      font-weight: 600;
+    }
+
+    .strat-score-mini {
+      font-family: var(--mono);
+      font-size: 10.5px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .toggle-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-subtle);
+      border-radius: 7px;
+      padding: 5px 9px;
+      font-size: 12px;
+      color: var(--text-secondary);
+      cursor: pointer;
+      user-select: none;
+      white-space: nowrap;
+    }
+
+    .toggle-chip input {
+      accent-color: var(--text-primary);
+      cursor: pointer;
+      margin: 0;
+    }
+
+    .xray-legend {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 14px;
+      font-size: 11.5px;
+      color: var(--text-muted);
+      margin-bottom: 10px;
+      padding: 7px 12px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+    }
+
+    .legend-swatch {
+      width: 12px;
+      height: 10px;
+      border-radius: 2px;
+      display: inline-block;
+      border: 1px solid var(--border-strong);
+    }
+
+    .xray-diff-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-left: 2px solid var(--status-pass);
+      border-radius: 8px;
+      padding: 8px 13px;
+      margin-bottom: 10px;
+      font-size: 12.5px;
+      color: var(--text-primary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .xray-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 360px;
+      gap: 16px;
+      align-items: start;
+    }
+
+    .xray-layout.side-by-side {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    }
+
+    @media (max-width: 980px) {
+      .xray-layout, .xray-layout.side-by-side { grid-template-columns: 1fr; }
+    }
+
+    .doc-col {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .pane-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-subtle);
+      border-bottom: none;
+      border-radius: 9px 9px 0 0;
+      padding: 8px 13px;
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .pane-stats {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      color: var(--text-muted);
+      align-items: center;
+    }
+
+    .doc-pane {
+      background: var(--bg-inset);
+      border: 1px solid var(--border-subtle);
+      border-radius: 0 0 9px 9px;
+      padding: 16px 18px;
+      font-family: var(--mono);
+      font-size: 12.5px;
+      line-height: 1.8;
+      white-space: pre-wrap;
+      word-break: break-word;
+      max-height: 680px;
+      overflow-y: auto;
+    }
+
+    /* Flat multi-line highlights without jagged perimeter borders */
+    .chunk-seg {
+      cursor: pointer;
+      border-radius: 2px;
+      padding: 1px 0;
+      transition: background-color 120ms var(--ease-out);
+    }
+
+    .tint-0 { background: var(--tint-0); }
+    .tint-1 { background: var(--tint-1); }
+    .tint-2 { background: var(--tint-2); }
+    .tint-3 { background: var(--tint-3); }
+
+    .xray-layout.show-overlaps .overlap-seg {
+      background-color: var(--overlap-bg);
+      border-bottom: 2px dashed var(--status-warn);
+    }
+
+    .chunk-seg.selected {
+      background: var(--tint-selected);
+      box-shadow: inset 0 -2px 0 var(--text-primary);
+    }
+
+    @keyframes cutPulse {
+      0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.75); }
+      60% { box-shadow: 0 0 0 7px rgba(239, 68, 68, 0.15); }
+      100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+    }
+
+    .dmg-badge {
+      display: inline-flex;
+      align-items: center;
+      background: var(--status-fail-bg);
+      color: var(--status-fail);
+      border: 1px solid rgba(239, 68, 68, 0.36);
+      border-radius: 4px;
+      padding: 0 5px;
+      margin: 0 4px;
+      font-size: 10px;
+      font-weight: 600;
+      font-family: var(--mono);
+      letter-spacing: 0.02em;
+      cursor: pointer;
+      vertical-align: middle;
+    }
+
+    .dmg-badge.pulse-highlight {
+      animation: cutPulse 800ms var(--ease-out) 1;
+      border-color: var(--status-fail);
+    }
+
+    .xray-layout.hide-dmg-badges .doc-pane .dmg-badge {
+      display: none;
+    }
+
+    .page-ribbon {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin: 12px 0 8px;
+      font-family: var(--sans);
+      font-size: 10.5px;
+      font-weight: 600;
+      color: var(--text-muted);
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      user-select: none;
+    }
+
+    .page-ribbon::after {
+      content: "";
+      flex: 1;
+      height: 1px;
+      background: var(--border-subtle);
+    }
+
+    .sidebar-stack {
+      position: sticky;
+      top: 104px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .xray-layout.side-by-side .sidebar-stack {
+      position: static;
+      grid-column: 1 / -1;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    @media (max-width: 980px) {
+      .xray-layout.side-by-side .sidebar-stack { grid-template-columns: 1fr; }
+    }
+
+    .sidebar-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      padding: 13px 14px;
+      font-size: 12.5px;
+    }
+
+    .sidebar-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+      white-space: nowrap;
+    }
+
+    .stepper-row {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .step-btn {
+      padding: 2px 8px;
+      min-width: 26px;
+      font-size: 13px;
+      line-height: 1.3;
+    }
+
+    .chip-trail {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-top: 3px;
+    }
+
+    .prefix-preview {
+      background: var(--bg-inset);
+      border: 1px solid var(--border-subtle);
+      border-left: 2px solid var(--status-pass);
+      padding: 6px 9px;
+      font-family: var(--mono);
+      font-size: 11.5px;
+      border-radius: 0 6px 6px 0;
+      margin-top: 4px;
+      white-space: pre-wrap;
+    }
+
+    .damage-event-card {
+      border: 1px solid var(--border-subtle);
+      border-radius: 7px;
+      padding: 8px 10px;
+      margin-bottom: 7px;
+      cursor: pointer;
+      background: var(--bg-elevated);
+      transition: border-color 130ms var(--ease-out), background-color 130ms var(--ease-out);
+    }
+
+    .damage-event-card:hover, .damage-event-card.active-dmg {
+      border-color: var(--status-fail);
+      background: var(--status-fail-bg);
+    }
+
+    .dmg-scroll-list {
+      max-height: 290px;
+      overflow-y: auto;
+      padding-right: 2px;
+    }
+
+    .kv-item { margin-bottom: 9px; }
+    .kv-label { font-size: 10.5px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .kv-val { font-family: var(--mono); font-size: 11.5px; word-break: break-word; margin-top: 2px; font-variant-numeric: tabular-nums; color: var(--text-secondary); }
+
+    /* Tab 3: Query Failure Inspector */
+    .q-toolbar {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-bottom: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .q-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .q-search-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+      flex: 1 1 280px;
+      min-width: 260px;
+    }
+
+    .q-search-icon {
+      position: absolute;
+      left: 10px;
+      color: var(--text-muted);
+      pointer-events: none;
+    }
+
+    .q-search-wrap input[type="search"] {
+      width: 100%;
+      padding: 6px 30px 6px 31px;
+      background: var(--bg-inset);
+    }
+
+    .q-search-clear {
+      position: absolute;
+      right: 7px;
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      font-size: 15px;
+      line-height: 1;
+      cursor: pointer;
+      padding: 2px 5px;
+      border-radius: 4px;
+      display: none;
+    }
+
+    .q-search-clear:hover {
+      color: var(--text-primary);
+      background: var(--bg-hover);
+    }
+
+    .q-ratio-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: 9px;
+      padding: 9px 13px;
+      margin-bottom: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .q-ratio-track {
+      display: flex;
+      width: 100%;
+      height: 4px;
+      border-radius: 999px;
+      overflow: hidden;
+      background: var(--bg-elevated);
+    }
+
+    .q-ratio-seg-pass { background: var(--status-pass); transition: width 220ms var(--ease-out); }
+    .q-ratio-seg-degraded { background: var(--status-warn); transition: width 220ms var(--ease-out); }
+    .q-ratio-seg-fail { background: var(--status-fail); transition: width 220ms var(--ease-out); }
+
+    .q-ratio-legend {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      font-size: 12px;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .q-compare-summary {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-left: 2px solid var(--status-pass);
+      border-radius: 8px;
+      padding: 9px 13px;
+      margin-bottom: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 12px;
+      color: var(--text-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .query-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-left-width: 2px;
+      border-radius: 10px;
+      padding: 14px 16px;
+      margin-bottom: 10px;
+    }
+
+    .query-card.status-pass { border-left-color: var(--status-pass); }
+    .query-card.status-degraded { border-left-color: var(--status-warn); }
+    .query-card.status-fail { border-left-color: var(--status-fail); }
+
+    .query-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .q-title-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+    }
+
+    .q-question {
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .q-metric-rail {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin: 6px 0 10px;
+      font-size: 12px;
+      color: var(--text-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .rail-sep {
+      color: var(--border-strong);
+      user-select: none;
+    }
+
+    .gt-box {
+      background: var(--bg-inset);
+      border: 1px solid var(--border-subtle);
+      border-radius: 7px;
+      padding: 8px 11px;
+      margin: 8px 0;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .gt-head {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 11.5px;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .gt-text {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      white-space: pre-wrap;
+      word-break: break-word;
+      color: var(--text-primary);
+    }
+
+    .fix-note {
+      border-left: 2px solid var(--border-strong);
+      padding: 3px 0 3px 10px;
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-top: 8px;
+    }
+
+    .cmp-box {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border-subtle);
+    }
+
+    @media (max-width: 780px) {
+      .cmp-box { grid-template-columns: 1fr; }
+    }
+
+    .cmp-col {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-subtle);
+      border-radius: 7px;
+      padding: 8px 10px;
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    details.hits-drawer {
+      margin-top: 9px;
+      border-top: 1px solid var(--border-subtle);
+      padding-top: 7px;
+    }
+
+    details.hits-drawer summary {
+      cursor: pointer;
+      font-size: 11.5px;
+      font-weight: 500;
+      color: var(--text-muted);
+      user-select: none;
+    }
+
+    details.hits-drawer summary:hover {
+      color: var(--text-primary);
+    }
+
+    .hit-row {
+      border-top: 1px solid var(--border-subtle);
+      padding: 7px 0;
+      margin-top: 6px;
+      font-size: 12px;
+    }
+
+    .hit-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .hit-snippet {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      white-space: pre-wrap;
+      word-break: break-word;
+      color: var(--text-secondary);
+    }
+
+    .notice-banner {
+      background: var(--status-warn-bg);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      color: var(--status-warn);
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      margin-bottom: 10px;
+    }
+
+    /* Tab 4: Clean Editorial Bento Grid */
+    .bento-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    @media (max-width: 900px) {
+      .bento-grid { grid-template-columns: 1fr; }
+    }
+
+    .bento-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      padding: 16px 18px;
+    }
+
+    .param-def-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: 20px;
+    }
+
+    @media (max-width: 600px) {
+      .param-def-grid { grid-template-columns: 1fr; }
+    }
+
+    .metric-def-list {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .metric-def-row {
+      display: grid;
+      grid-template-columns: 116px minmax(0, 1fr);
+      gap: 12px;
+      padding: 7px 0;
+      border-bottom: 1px solid var(--border-subtle);
+      font-size: 12px;
+      align-items: baseline;
+    }
+
+    .metric-def-row:last-child {
+      border-bottom: none;
+    }
+
+    .note-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+      font-size: 12.5px;
+      color: var(--text-secondary);
+      padding: 6px 0;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .note-row:last-child {
+      border-bottom: none;
+    }
+
+    .note-dot {
+      color: var(--status-pass);
+      flex-shrink: 0;
+      margin-top: 3px;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="topbar-shell">
+    <header>
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="7" height="7" rx="1"></rect>
+            <rect x="14" y="3" width="7" height="7" rx="1"></rect>
+            <rect x="14" y="14" width="7" height="7" rx="1"></rect>
+            <path d="M10 6.5h4M17.5 10v4M6.5 10v7.5H14"></path>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title">
+            <span>{{ dataset_name }}</span>
+            <span class="version-tag">v{{ app_version }}</span>
+          </div>
+          <div class="brand-sub">{{ app_tagline }}</div>
+        </div>
+      </div>
+      <div class="header-right">
+        <div class="meta-line" id="header-meta"></div>
+        <button class="btn" id="theme-toggle" type="button" aria-label="Toggle color theme">
+          <svg id="theme-icon-sun" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none;">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+          </svg>
+          <svg id="theme-icon-moon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+          </svg>
+          <span id="theme-label">Light</span>
+        </button>
+      </div>
+    </header>
+
+    <nav class="tabs" role="tablist" id="main-tabs">
+      <button class="tab-btn active" data-tab="overview" role="tab" aria-selected="true">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"></path><path d="m19 9-5 5-4-4-3 3"></path></svg>
+        <span>Overview &amp; Leaderboard</span>
+      </button>
+      <button class="tab-btn" data-tab="xray" role="tab" aria-selected="false">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M7 8h10M7 12h6M7 16h8"></path></svg>
+        <span>Document X-Ray Map</span>
+      </button>
+      <button class="tab-btn" data-tab="queries" role="tab" aria-selected="false">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg>
+        <span>Query Failure Inspector</span>
+      </button>
+      <button class="tab-btn" data-tab="methodology" role="tab" aria-selected="false">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"></path></svg>
+        <span>Methodology &amp; Notes</span>
+      </button>
+      <div id="tab-indicator" aria-hidden="true"></div>
+    </nav>
+  </div>
+
+  <main>
+    <section id="tab-overview" class="tab-panel active">
+      <div class="kpi-strip" id="kpi-strip"></div>
+      <div id="winner-insight-banner" class="insight-strip" style="display:none;"></div>
+
+      <div class="card" id="overview-chart-card">
+        <div class="card-header">
+          <h3 class="card-title">Retrieval Quality (MRR) vs. Structural Damage Score</h3>
+          <span class="card-hint">&larr; Better (Lower Damage, Higher MRR) &middot; Click any dot to inspect queries</span>
+        </div>
+        <div class="svg-chart-wrap" id="overview-svg-wrap"></div>
+        <div class="svg-legend" id="overview-svg-legend"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h3 class="card-title">Chunker &times; Retriever Matrix Leaderboard</h3>
+          <span class="card-hint">Click column headers to sort &middot; Click any row to inspect queries &rarr;</span>
+        </div>
+        <div class="table-wrap" id="leaderboard-wrap">
+          <table id="leaderboard-table" class="data-table">
+            <thead>
+              <tr>
+                <th data-sort="rank" data-label="#">#</th>
+                <th data-sort="strategy" data-label="Strategy">Strategy</th>
+                <th data-sort="retriever" data-label="Retriever">Retriever</th>
+                <th data-sort="r1" data-label="Recall@1">Recall@1</th>
+                <th data-sort="rk" id="th-rk" data-label="Recall@K">Recall@K</th>
+                <th data-sort="mrr" data-label="MRR">MRR</th>
+                <th data-sort="nk" id="th-nk" data-label="NDCG@K">NDCG@K</th>
+                <th data-sort="cov" data-label="Span Cov">Span Cov</th>
+                <th data-sort="frag" data-label="Frag%">Frag%</th>
+                <th data-sort="damage" data-label="Damage">Damage</th>
+                <th data-sort="ms" data-label="Query ms">Query ms</th>
+              </tr>
+            </thead>
+            <tbody id="leaderboard-body"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card" id="cause-summary-card">
+        <div class="card-header">
+          <h3 class="card-title">Root-Cause Distribution (Winner vs. Bottom Cell)</h3>
+          <span class="card-hint">Query-level diagnosis summary</span>
+        </div>
+        <div id="cause-summary-body" class="cause-cols"></div>
+      </div>
+    </section>
+
+    <section id="tab-xray" class="tab-panel">
+      <div class="xray-toolbar">
+        <div class="toolbar-group">
+          <label class="toolbar-label">Document <select id="xray-doc-select"></select></label>
+          <select id="xray-strat-select" style="display:none;" aria-label="Primary Strategy"></select>
+          <div id="xray-strat-pills" class="seg-control"></div>
+        </div>
+        <div class="toolbar-group">
+          <label class="toggle-chip"><input type="checkbox" id="xray-overlap-toggle" checked /> Show Overlaps</label>
+          <label class="toggle-chip"><input type="checkbox" id="xray-damage-toggle" checked /> Show Damage Badges</label>
+          <button class="btn" id="xray-compare-toggle" type="button">Compare Side-by-Side</button>
+          <label class="toolbar-label" id="xray-strat2-wrap" style="display:none;">vs <select id="xray-strat2-select"></select></label>
+          <label class="toggle-chip" id="xray-sync-wrap" style="display:none;"><input type="checkbox" id="xray-sync-toggle" checked /> Synced Scroll</label>
+        </div>
+      </div>
+
+      <div class="xray-legend">
+        <span style="font-weight:600;color:var(--text-secondary);">Legend:</span>
+        <span class="legend-item"><span class="legend-swatch tint-0"></span><span class="legend-swatch tint-1"></span><span class="legend-swatch tint-2"></span><span class="legend-swatch tint-3"></span> Alternating Chunks</span>
+        <span class="legend-item"><span class="legend-swatch" style="border-bottom:2px dashed var(--status-warn);background:var(--overlap-bg);"></span> Overlap</span>
+        <span class="legend-item"><span class="dmg-badge" style="margin:0;cursor:default;">SPLIT CODE</span> Structural Defect (click to jump)</span>
+        <span class="card-hint" style="margin-left:auto;">&larr; / &rarr; steps chunks</span>
+      </div>
+
+      <div id="xray-diff-strip" class="xray-diff-strip" style="display:none;"></div>
+      <div id="xray-truncation-banner" class="notice-banner" style="display:none;"></div>
+
+      <div id="xray-layout" class="xray-layout show-overlaps">
+        <div class="doc-col">
+          <div class="pane-header" id="xray-pane1-header"></div>
+          <div class="doc-pane" id="xray-doc-pane"></div>
+        </div>
+        <div class="doc-col" id="xray-col-2" style="display:none;">
+          <div class="pane-header" id="xray-pane2-header"></div>
+          <div class="doc-pane" id="xray-doc-pane-2"></div>
+        </div>
+        <aside class="sidebar-stack" id="xray-sidebar">
+          <div class="sidebar-card" id="xray-chunk-card">
+            <div class="sidebar-card-head">
+              <strong style="font-size:13px;">Chunk Inspector</strong>
+              <div class="stepper-row">
+                <span id="chunk-counter-pill" class="meta-line tabular" style="margin-right:4px;">0 / 0</span>
+                <button class="btn step-btn" id="xray-prev-chunk" type="button" title="Previous chunk" aria-label="Previous chunk">&lsaquo;</button>
+                <button class="btn step-btn" id="xray-next-chunk" type="button" title="Next chunk" aria-label="Next chunk">&rsaquo;</button>
+              </div>
+            </div>
+            <div id="chunk-inspector-body" style="color:var(--text-muted);">Click any highlighted chunk span to inspect offsets, breadcrumbs, and context_prefix.</div>
+          </div>
+          <div class="sidebar-card" id="xray-damage-card">
+            <div class="sidebar-card-head">
+              <strong style="font-size:13px;">Damage Events</strong>
+              <span id="doc-damage-count-pill" class="status-dot-label">0 events</span>
+            </div>
+            <div id="doc-damage-list" class="dmg-scroll-list"></div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <section id="tab-queries" class="tab-panel">
+      <div class="q-toolbar">
+        <div class="q-row">
+          <label class="toolbar-label">Primary <select id="q-cell-select"></select></label>
+          <label class="toolbar-label">Compare <select id="q-compare-select"></select></label>
+          <button class="btn" id="q-compare-winner" type="button" title="Compare active cell against Rank #1 winner">Compare with Winner</button>
+          <div class="q-search-wrap">
+            <svg class="q-search-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="8"></circle>
+              <path d="m21 21-4.3-4.3"></path>
+            </svg>
+            <input type="search" id="q-search" placeholder="Filter by question, ID, or root cause..." aria-label="Filter queries" />
+            <button type="button" id="q-search-clear" class="q-search-clear" title="Clear search" aria-label="Clear search">&times;</button>
+          </div>
+        </div>
+        <div class="q-row" style="justify-content:space-between;">
+          <div class="q-row" id="q-filter-pills">
+            <button class="btn active" data-filter="all" type="button">All</button>
+            <button class="btn" data-filter="fail" type="button">Failed</button>
+            <button class="btn" data-filter="degraded" type="button">Degraded</button>
+            <button class="btn" data-filter="pass" type="button">Passed</button>
+          </div>
+          <div class="q-row" id="q-category-pills"></div>
+          <label class="toggle-chip" id="q-changed-only-wrap" style="display:none;">
+            <input type="checkbox" id="q-changed-only" /> Show Changed Only
+          </label>
+        </div>
+      </div>
+
+      <div id="q-ratio-bar" class="q-ratio-card"></div>
+      <div id="q-compare-summary" class="q-compare-summary" style="display:none;"></div>
+      <div id="q-list"></div>
+    </section>
+
+    <section id="tab-methodology" class="tab-panel">
+      <div id="methodology-bento" class="bento-grid"></div>
+    </section>
+  </main>
+
+  <div id="chart-tooltip" class="chart-tooltip" role="status" aria-hidden="true"></div>
+
+  <script id="xray-data" type="application/json">{{ payload_json | safe }}</script>
+  <script>
+    (function () {
+      const SVG_NS = ["http:", "", "www.w3.org", "2000", "svg"].join("/");
+      const payload = JSON.parse(document.getElementById("xray-data").textContent || "{}");
+      const report = payload.report || {};
+      const ctx = payload.context || {};
+      const cells = report.cells || [];
+      const topK = (report.config && report.config.top_k) || 5;
+
+      function el(tag, className, text) {
+        const node = document.createElement(tag);
+        if (className) node.className = className;
+        if (text !== undefined && text !== null) node.textContent = String(text);
+        return node;
+      }
+
+      function svgEl(tag, attrs) {
+        const node = document.createElementNS(SVG_NS, tag);
+        if (attrs) {
+          Object.keys(attrs).forEach(function (k) {
+            node.setAttribute(k, String(attrs[k]));
+          });
+        }
+        return node;
+      }
+
+      function makeStatusBadge(status, labelText) {
+        const wrap = el("span", "status-dot-label");
+        const dotClass = status === "pass" ? "dot-pass" : (status === "degraded" ? "dot-degraded" : "dot-fail");
+        wrap.appendChild(el("span", "dot-6 " + dotClass));
+        wrap.appendChild(el("span", status === "pass" ? "text-pass" : (status === "fail" ? "text-fail" : "text-warn"), labelText));
+        return wrap;
+      }
+
+      function formatUtcTimestamp(isoStr) {
+        if (!isoStr) return "";
+        const dt = new Date(isoStr);
+        if (Number.isNaN(dt.getTime())) return String(isoStr);
+        const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+        const hh = String(dt.getUTCHours()).padStart(2, "0");
+        const mm = String(dt.getUTCMinutes()).padStart(2, "0");
+        return months[dt.getUTCMonth()] + " " + dt.getUTCDate() + ", " + dt.getUTCFullYear() + " \u00b7 " + hh + ":" + mm + " UTC";
+      }
+
+      // Theme Persistence (file:// safe)
+      const rootEl = document.documentElement;
+      const themeBtn = document.getElementById("theme-toggle");
+      const sunIcon = document.getElementById("theme-icon-sun");
+      const moonIcon = document.getElementById("theme-icon-moon");
+      const themeLabel = document.getElementById("theme-label");
+
+      function applyTheme(mode) {
+        const clean = mode === "light" ? "light" : "dark";
+        rootEl.setAttribute("data-theme", clean);
+        sunIcon.style.display = clean === "light" ? "block" : "none";
+        moonIcon.style.display = clean === "light" ? "none" : "block";
+        themeLabel.textContent = clean === "light" ? "Dark" : "Light";
+        try {
+          window.localStorage.setItem("chunkxray-theme", clean);
+        } catch (_) {}
+      }
+
+      let savedTheme = "dark";
+      try {
+        savedTheme = window.localStorage.getItem("chunkxray-theme") || "dark";
+      } catch (_) {}
+      applyTheme(savedTheme);
+
+      themeBtn.addEventListener("click", function () {
+        const current = rootEl.getAttribute("data-theme") || "dark";
+        applyTheme(current === "dark" ? "light" : "dark");
+      });
+
+      // Header inline muted metadata
+      const headerMeta = document.getElementById("header-meta");
+      const metaParts = [
+        (report.doc_count || 0) + " docs",
+        (report.query_count || 0) + " queries"
+      ];
+      if (report.generated_at_utc) metaParts.push(formatUtcTimestamp(report.generated_at_utc));
+      if (report.gate) metaParts.push(report.gate.passed ? "CI Gate: PASS" : "CI Gate: FAIL");
+      headerMeta.textContent = metaParts.join(" \u00b7 ");
+
+      // Tab Navigation & Animated Indicator
+      const indicator = document.getElementById("tab-indicator");
+      const tabButtons = Array.from(document.querySelectorAll(".tab-btn"));
+
+      function updateTabIndicator(activeBtn) {
+        if (!activeBtn || !indicator) return;
+        indicator.style.width = activeBtn.offsetWidth + "px";
+        indicator.style.transform = "translateX(" + activeBtn.offsetLeft + "px)";
+      }
+
+      function activateTab(tabName) {
+        tabButtons.forEach(function (b) {
+          const isTarget = b.dataset.tab === tabName;
+          b.classList.toggle("active", isTarget);
+          b.setAttribute("aria-selected", isTarget ? "true" : "false");
+          if (isTarget) updateTabIndicator(b);
+        });
+        document.querySelectorAll(".tab-panel").forEach(function (p) {
+          p.classList.toggle("active", p.id === "tab-" + tabName);
+        });
+      }
+
+      tabButtons.forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          activateTab(btn.dataset.tab);
+        });
+      });
+      window.addEventListener("resize", function () {
+        const currentBtn = document.querySelector(".tab-btn.active");
+        if (currentBtn) updateTabIndicator(currentBtn);
+      });
+      requestAnimationFrame(function () {
+        const currentBtn = document.querySelector(".tab-btn.active");
+        if (currentBtn) updateTabIndicator(currentBtn);
+      });
+
+      // Unified 5-Cell KPI Strip
+      document.getElementById("th-rk").dataset.label = "Recall@" + topK;
+      document.getElementById("th-nk").dataset.label = "NDCG@" + topK;
+      document.getElementById("th-rk").textContent = "Recall@" + topK;
+      document.getElementById("th-nk").textContent = "NDCG@" + topK;
+
+      const kpiStrip = document.getElementById("kpi-strip");
+      const best = cells[0] || null;
+      const worst = cells.length > 1 ? cells[cells.length - 1] : null;
+      const zeroDamageStrats = Array.from(
+        new Set(
+          cells.filter(function (c) { return (c.audit && c.audit.damage_score) === 0; })
+               .map(function (c) { return c.strategy; })
+        )
+      );
+      const totalCache = (report.cache_hits || 0) + (report.cache_misses || 0);
+      const cachePct = totalCache > 0 ? ((report.cache_hits / totalCache) * 100).toFixed(1) + "%" : "N/A";
+
+      function addKpiCell(label, val, sub, valClass) {
+        const cellBox = el("div", "kpi-cell");
+        const head = el("div", "kpi-head");
+        head.appendChild(el("span", "", label));
+        cellBox.appendChild(head);
+        const valEl = el("div", "kpi-value " + (valClass || ""), val);
+        valEl.title = String(val);
+        cellBox.appendChild(valEl);
+        cellBox.appendChild(el("div", "kpi-sub", sub));
+        kpiStrip.appendChild(cellBox);
+      }
+
+      addKpiCell("Best Configuration", report.best_cell_label || "N/A", "Rank #1 by MRR & Recall@" + topK, "");
+      addKpiCell("Best MRR", best ? best.metrics.mrr.toFixed(3) : "0.000", "Mean Reciprocal Rank", "");
+      addKpiCell("Best Recall@" + topK, best ? ((best.metrics.mean_recall_at[topK] || 0).toFixed(3)) : "0.000", "Top-" + topK + " ground-truth hit rate", "");
+      addKpiCell("Zero-Damage Strategies", String(zeroDamageStrats.length), zeroDamageStrats.join(", ") || "None (all had splits)", zeroDamageStrats.length > 0 ? "text-pass" : "");
+      addKpiCell("Embedding Cache", cachePct, (report.cache_hits || 0) + " hits / " + (report.cache_misses || 0) + " misses", "");
+
+      // Minimal Winner Callout Strip
+      const insightBanner = document.getElementById("winner-insight-banner");
+      if (best && worst && cells.length > 1) {
+        const mrrDelta = (best.metrics.mrr - worst.metrics.mrr);
+        const dmgDelta = (worst.audit.damage_score - best.audit.damage_score);
+        insightBanner.style.display = "flex";
+        insightBanner.appendChild(
+          el(
+            "span",
+            "",
+            "Winner " + best.strategy + " + " + best.retriever + " over " +
+            worst.strategy + " + " + worst.retriever + ": " +
+            (mrrDelta >= 0 ? "+" : "") + mrrDelta.toFixed(3) + " MRR, " +
+            (dmgDelta >= 0 ? "-" + dmgDelta.toFixed(1) : "+" + Math.abs(dmgDelta).toFixed(1)) +
+            " damage (" + best.audit.damage_score.toFixed(1) + " vs " + worst.audit.damage_score.toFixed(1) + ")"
+          )
+        );
+        const cmpBtn = el("button", "btn", "Inspect Winner vs Baseline \u2192");
+        cmpBtn.type = "button";
+        cmpBtn.addEventListener("click", function () {
+          openQueriesForCell(0, cells.length - 1);
+        });
+        insightBanner.appendChild(cmpBtn);
+      }
+
+      // Pure-SVG Quality (MRR) vs Structural Damage Chart
+      const tooltipEl = document.getElementById("chart-tooltip");
+      const strategyPalette = {
+        structure: "#10b981",
+        recursive: "#3b82f6",
+        sentence: "#a855f7",
+        fixed: "#f59e0b"
+      };
+      const fallbackColors = ["#3b82f6", "#10b981", "#a855f7", "#f59e0b", "#ef4444"];
+
+      function colorForStrategy(strat, idx) {
+        return strategyPalette[strat] || fallbackColors[idx % fallbackColors.length];
+      }
+
+      function renderOverviewSvgChart() {
+        const wrap = document.getElementById("overview-svg-wrap");
+        const legend = document.getElementById("overview-svg-legend");
+        wrap.replaceChildren();
+        legend.replaceChildren();
+        if (!cells.length) {
+          wrap.appendChild(el("div", "card-hint", "No matrix cells available to chart."));
+          return;
+        }
+
+        const W = 920;
+        const H = 260;
+        const pad = { top: 20, right: 32, bottom: 42, left: 56 };
+        const plotW = W - pad.left - pad.right;
+        const plotH = H - pad.top - pad.bottom;
+
+        const maxDamage = Math.max(10, ...cells.map(function (c) { return c.audit.damage_score || 0; }));
+        const xMax = Math.ceil(maxDamage * 1.12 / 10) * 10;
+        const minMrr = Math.min(...cells.map(function (c) { return c.metrics.mrr || 0; }));
+        const yMin = Math.max(0, Math.floor((minMrr - 0.1) * 10) / 10);
+        const yMax = 1.0;
+        const ySpan = Math.max(0.1, yMax - yMin);
+
+        function mapX(dmg) { return pad.left + (dmg / xMax) * plotW; }
+        function mapY(mrr) { return pad.top + ((yMax - mrr) / ySpan) * plotH; }
+
+        const svg = svgEl("svg", {
+          viewBox: "0 0 " + W + " " + H,
+          role: "img",
+          "aria-label": "Scatter plot of Mean Reciprocal Rank versus Structural Damage Score"
+        });
+
+        for (let step = 0; step <= 4; step++) {
+          const val = yMin + (ySpan * step) / 4;
+          const py = mapY(val);
+          svg.appendChild(svgEl("line", {
+            x1: pad.left,
+            y1: py,
+            x2: W - pad.right,
+            y2: py,
+            stroke: "var(--grid-line)",
+            "stroke-width": 1,
+            "stroke-dasharray": "2 3"
+          }));
+          const lbl = svgEl("text", {
+            x: pad.left - 8,
+            y: py + 4,
+            "text-anchor": "end",
+            fill: "var(--text-muted)",
+            "font-size": 10.5
+          });
+          lbl.textContent = val.toFixed(2);
+          svg.appendChild(lbl);
+        }
+
+        for (let step = 0; step <= 4; step++) {
+          const dmgVal = (xMax * step) / 4;
+          const px = mapX(dmgVal);
+          svg.appendChild(svgEl("line", {
+            x1: px,
+            y1: pad.top,
+            x2: px,
+            y2: H - pad.bottom,
+            stroke: "var(--grid-line)",
+            "stroke-width": 1,
+            "stroke-dasharray": "2 3"
+          }));
+          const lbl = svgEl("text", {
+            x: px,
+            y: H - pad.bottom + 16,
+            "text-anchor": "middle",
+            fill: "var(--text-muted)",
+            "font-size": 10.5
+          });
+          lbl.textContent = dmgVal.toFixed(0);
+          svg.appendChild(lbl);
+        }
+
+        svg.appendChild(svgEl("line", {
+          x1: pad.left,
+          y1: H - pad.bottom,
+          x2: W - pad.right,
+          y2: H - pad.bottom,
+          stroke: "var(--border-strong)",
+          "stroke-width": 1
+        }));
+        svg.appendChild(svgEl("line", {
+          x1: pad.left,
+          y1: pad.top,
+          x2: pad.left,
+          y2: H - pad.bottom,
+          stroke: "var(--border-strong)",
+          "stroke-width": 1
+        }));
+
+        const xAxisLabel = svgEl("text", {
+          x: pad.left + plotW / 2,
+          y: H - 6,
+          "text-anchor": "middle",
+          fill: "var(--text-muted)",
+          "font-size": 11
+        });
+        xAxisLabel.textContent = "Structural Damage Score (lower is better)";
+        svg.appendChild(xAxisLabel);
+
+        const yAxisLabel = svgEl("text", {
+          x: 14,
+          y: pad.top + plotH / 2,
+          transform: "rotate(-90 14 " + (pad.top + plotH / 2) + ")",
+          "text-anchor": "middle",
+          fill: "var(--text-muted)",
+          "font-size": 11
+        });
+        yAxisLabel.textContent = "MRR";
+        svg.appendChild(yAxisLabel);
+
+        const coordBuckets = {};
+        cells.forEach(function (c, i) {
+          const key = c.audit.damage_score.toFixed(1) + "|" + c.metrics.mrr.toFixed(3);
+          if (!coordBuckets[key]) coordBuckets[key] = [];
+          coordBuckets[key].push(i);
+        });
+
+        const seenStrats = [];
+        cells.forEach(function (c, i) {
+          if (seenStrats.indexOf(c.strategy) === -1) seenStrats.push(c.strategy);
+          const color = colorForStrategy(c.strategy, seenStrats.indexOf(c.strategy));
+          const key = c.audit.damage_score.toFixed(1) + "|" + c.metrics.mrr.toFixed(3);
+          const group = coordBuckets[key];
+          const posInGroup = group.indexOf(i);
+          const spreadX = (posInGroup - (group.length - 1) / 2) * 14;
+          const cx = Math.max(pad.left + 8, Math.min(W - pad.right - 8, mapX(c.audit.damage_score) + spreadX));
+          const cy = mapY(c.metrics.mrr);
+
+          const g = svgEl("g", { style: "cursor:pointer;" });
+          if (i === 0) {
+            g.appendChild(svgEl("circle", {
+              cx: cx,
+              cy: cy,
+              r: 10.5,
+              fill: "none",
+              stroke: color,
+              "stroke-width": 1.25,
+              "stroke-opacity": 0.65
+            }));
+          }
+          const dot = svgEl("circle", {
+            cx: cx,
+            cy: cy,
+            r: i === 0 ? 6.5 : 5.5,
+            fill: color,
+            stroke: "var(--bg-surface)",
+            "stroke-width": 1.5
+          });
+          g.appendChild(dot);
+
+          if (i === 0) {
+            const winTag = svgEl("text", {
+              x: cx + 14,
+              y: cy + 4,
+              fill: "var(--text-primary)",
+              "font-size": 11,
+              "font-weight": 600
+            });
+            winTag.textContent = "#1 " + c.strategy + " + " + c.retriever;
+            g.appendChild(winTag);
+          }
+
+          function showTip(evt) {
+            const rTop = c.metrics.mean_recall_at[topK] || 0;
+            tooltipEl.textContent =
+              "#" + (i + 1) + "  " + c.strategy + " + " + c.retriever + "\n" +
+              "MRR " + c.metrics.mrr.toFixed(3) + " \u00b7 Recall@" + topK + " " + rTop.toFixed(3) + "\n" +
+              "Span Cov " + (c.metrics.mean_span_coverage_at_5 * 100).toFixed(1) + "% \u00b7 Damage " + c.audit.damage_score.toFixed(1);
+            tooltipEl.style.display = "block";
+            tooltipEl.style.left = Math.min(window.innerWidth - 290, evt.clientX + 14) + "px";
+            tooltipEl.style.top = Math.max(12, evt.clientY - 14) + "px";
+            dot.setAttribute("r", i === 0 ? "8.5" : "7.5");
+          }
+
+          function hideTip() {
+            tooltipEl.style.display = "none";
+            dot.setAttribute("r", i === 0 ? "6.5" : "5.5");
+          }
+
+          g.addEventListener("mouseenter", showTip);
+          g.addEventListener("mousemove", showTip);
+          g.addEventListener("mouseleave", hideTip);
+          g.addEventListener("click", function () {
+            hideTip();
+            openQueriesForCell(i, i === 0 && cells.length > 1 ? cells.length - 1 : 0);
+          });
+          svg.appendChild(g);
+        });
+
+        wrap.appendChild(svg);
+
+        seenStrats.forEach(function (s, idx) {
+          const item = el("span", "legend-item");
+          const swatch = el("span", "dot-6");
+          swatch.style.background = colorForStrategy(s, idx);
+          item.appendChild(swatch);
+          item.appendChild(el("span", "", s));
+          legend.appendChild(item);
+        });
+      }
+      renderOverviewSvgChart();
+
+      // Leaderboard Table
+      const tableWrap = document.getElementById("leaderboard-wrap");
+      if (cells.length > 25) tableWrap.classList.add("scrollable-many");
+
+      const tableRows = cells.map(function (c, i) {
+        return {
+          cellIdx: i,
+          rank: i + 1,
+          strategy: c.strategy,
+          retriever: c.retriever,
+          r1: c.metrics.mean_recall_at[1] || 0,
+          rk: c.metrics.mean_recall_at[topK] || 0,
+          mrr: c.metrics.mrr || 0,
+          nk: c.metrics.mean_ndcg_at[topK] || 0,
+          cov: c.metrics.mean_span_coverage_at_5 || 0,
+          frag: (c.metrics.answer_fragmentation_rate || 0) * 100,
+          damage: c.audit.damage_score || 0,
+          ms: c.timing.mean_query_ms || 0
+        };
+      });
+
+      let sortKey = "rank";
+      let sortAsc = true;
+
+      function makeBarCell(pct, label, isBestRow) {
+        const td = el("td", "tabular");
+        const wrap = el("div", "bar-wrap");
+        const track = el("div", "bar-track");
+        const fill = el("div", "bar-fill" + (isBestRow ? " fill-pass" : ""));
+        fill.style.width = Math.max(0, Math.min(100, pct)) + "%";
+        track.appendChild(fill);
+        wrap.appendChild(track);
+        wrap.appendChild(el("span", "", label));
+        td.appendChild(wrap);
+        return td;
+      }
+
+      function updateSortIndicators() {
+        document.querySelectorAll("#leaderboard-table th[data-sort]").forEach(function (th) {
+          const base = th.dataset.label || th.textContent;
+          const isSorted = th.dataset.sort === sortKey;
+          th.classList.toggle("sorted-col", isSorted);
+          th.textContent = isSorted ? (base + (sortAsc ? " \u25b2" : " \u25bc")) : base;
+        });
+      }
+
+      const orderedStratNames = Array.from(new Set(cells.map(function (c) { return c.strategy; })));
+
+      function renderLeaderboard() {
+        updateSortIndicators();
+        const tbody = document.getElementById("leaderboard-body");
+        tbody.replaceChildren();
+        const sorted = tableRows.slice().sort(function (a, b) {
+          const av = a[sortKey], bv = b[sortKey];
+          if (av < bv) return sortAsc ? -1 : 1;
+          if (av > bv) return sortAsc ? 1 : -1;
+          return 0;
+        });
+        sorted.forEach(function (r) {
+          const isBest = r.rank === 1;
+          const tr = el("tr", isBest ? "best-row" : "");
+          tr.tabIndex = 0;
+          tr.title = "Click to inspect queries for " + r.strategy + " + " + r.retriever;
+
+          tr.appendChild(el("td", "tabular", String(r.rank)));
+
+          const stratTd = el("td");
+          const stratWrap = el("span", "strat-cell");
+          const stratDot = el("span", "dot-6");
+          stratDot.style.background = colorForStrategy(r.strategy, orderedStratNames.indexOf(r.strategy));
+          stratWrap.appendChild(stratDot);
+          stratWrap.appendChild(el("span", "", r.strategy));
+          stratTd.appendChild(stratWrap);
+          tr.appendChild(stratTd);
+
+          tr.appendChild(el("td", "mono", r.retriever));
+          tr.appendChild(makeBarCell(r.r1 * 100, r.r1.toFixed(3), isBest));
+          tr.appendChild(makeBarCell(r.rk * 100, r.rk.toFixed(3), isBest));
+          tr.appendChild(makeBarCell(r.mrr * 100, r.mrr.toFixed(3), isBest));
+          tr.appendChild(makeBarCell(r.nk * 100, r.nk.toFixed(3), isBest));
+          tr.appendChild(el("td", "tabular", (r.cov * 100).toFixed(1) + "%"));
+          tr.appendChild(el("td", "tabular", r.frag.toFixed(1) + "%"));
+          tr.appendChild(el("td", "tabular " + (r.damage === 0 ? "text-pass" : "text-fail"), r.damage.toFixed(1)));
+          tr.appendChild(el("td", "tabular", r.ms.toFixed(2)));
+
+          tr.addEventListener("click", function () {
+            openQueriesForCell(r.cellIdx, r.cellIdx === 0 && cells.length > 1 ? cells.length - 1 : 0);
+          });
+          tr.addEventListener("keydown", function (e) {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              openQueriesForCell(r.cellIdx, r.cellIdx === 0 && cells.length > 1 ? cells.length - 1 : 0);
+            }
+          });
+          tbody.appendChild(tr);
+        });
+      }
+
+      document.querySelectorAll("#leaderboard-table th[data-sort]").forEach(function (th) {
+        th.addEventListener("click", function () {
+          const key = th.dataset.sort;
+          if (sortKey === key) sortAsc = !sortAsc;
+          else {
+            sortKey = key;
+            sortAsc = (key === "rank" || key === "strategy" || key === "retriever" || key === "damage" || key === "ms");
+          }
+          renderLeaderboard();
+        });
+      });
+      renderLeaderboard();
+
+      // Minimal Root-Cause Distribution List
+      const causeBody = document.getElementById("cause-summary-body");
+      function appendCauseBox(heading, cellObj) {
+        const box = el("div", "cause-col-box");
+        box.appendChild(el("div", "card-title", heading + ": " + cellObj.strategy + " + " + cellObj.retriever));
+        const list = el("div", "kv-line-list");
+        const counts = (cellObj.diagnosis && cellObj.diagnosis.cause_counts) || {};
+        const entries = Object.entries(counts);
+        if (!entries.length) {
+          list.appendChild(el("div", "card-hint", "No diagnosis counts recorded."));
+        } else {
+          entries.forEach(function (pair) {
+            const row = el("div", "kv-line-row");
+            const dotCls = pair[0] === "healthy" ? "dot-pass" : (pair[0] === "broken_table_or_code" ? "dot-fail" : "dot-degraded");
+            const left = el("span", "status-dot-label");
+            left.appendChild(el("span", "dot-6 " + dotCls));
+            left.appendChild(el("span", "mono", pair[0]));
+            row.appendChild(left);
+            row.appendChild(el("span", "tabular", String(pair[1])));
+            list.appendChild(row);
+          });
+        }
+        box.appendChild(list);
+        causeBody.appendChild(box);
+      }
+      if (best) appendCauseBox("Winner (#1)", best);
+      if (worst && worst !== best) appendCauseBox("Bottom (#" + cells.length + ")", worst);
+
+      // Document X-Ray Map
+      const docs = ctx.documents || [];
+      const strategies = Object.keys(ctx.chunks_by_strategy || {});
+      const docSelect = document.getElementById("xray-doc-select");
+      const stratSelect = document.getElementById("xray-strat-select");
+      const strat2Select = document.getElementById("xray-strat2-select");
+      const pillsWrap = document.getElementById("xray-strat-pills");
+      const xrayLayout = document.getElementById("xray-layout");
+      const overlapToggle = document.getElementById("xray-overlap-toggle");
+      const damageToggle = document.getElementById("xray-damage-toggle");
+      const syncToggle = document.getElementById("xray-sync-toggle");
+      const prevChunkBtn = document.getElementById("xray-prev-chunk");
+      const nextChunkBtn = document.getElementById("xray-next-chunk");
+      let compareSideBySide = false;
+      let syncScrollEnabled = true;
+      let selectedChunkIndex = 0;
+      let currentPrimaryChunks = [];
+
+      const auditByStrat = {};
+      cells.forEach(function (c) {
+        if (!auditByStrat[c.strategy] && c.audit) auditByStrat[c.strategy] = c.audit;
+      });
+
+      docs.forEach(function (d) {
+        const pageCount = (d.pages || []).length || 1;
+        const opt = el("option", "", d.doc_id + " (" + d.total_chars + " chars, " + pageCount + "p)");
+        opt.value = d.doc_id;
+        docSelect.appendChild(opt);
+      });
+
+      strategies.forEach(function (s) {
+        const o1 = el("option", "", s); o1.value = s; stratSelect.appendChild(o1);
+        const o2 = el("option", "", s); o2.value = s; strat2Select.appendChild(o2);
+        const pBtn = el("button", "strat-seg-btn", "");
+        pBtn.type = "button";
+        pBtn.dataset.strategy = s;
+        pBtn.appendChild(el("span", "", s));
+        const stratAudit = auditByStrat[s];
+        if (stratAudit) {
+          const dmgVal = stratAudit.damage_score;
+          pBtn.appendChild(
+            el("span", "strat-score-mini " + (dmgVal === 0 ? "text-pass" : "text-fail"), dmgVal.toFixed(0))
+          );
+        }
+        pBtn.addEventListener("click", function () {
+          stratSelect.value = s;
+          selectedChunkIndex = 0;
+          renderXRay();
+        });
+        pillsWrap.appendChild(pBtn);
+      });
+      if (strategies.indexOf("fixed") !== -1) stratSelect.value = "fixed";
+      if (strategies.indexOf("structure") !== -1) strat2Select.value = "structure";
+      else if (strategies.length > 1) strat2Select.value = strategies[strategies.length - 1];
+
+      function selectChunkByIndex(idx) {
+        if (!currentPrimaryChunks.length) {
+          document.getElementById("chunk-counter-pill").textContent = "0 / 0";
+          prevChunkBtn.disabled = true;
+          nextChunkBtn.disabled = true;
+          document.getElementById("chunk-inspector-body").textContent = "No chunks in this document.";
+          return;
+        }
+        const bounded = Math.max(0, Math.min(currentPrimaryChunks.length - 1, idx));
+        selectedChunkIndex = bounded;
+        const chunk = currentPrimaryChunks[bounded];
+        document.getElementById("chunk-counter-pill").textContent = "Chunk " + (bounded + 1) + " / " + currentPrimaryChunks.length;
+        prevChunkBtn.disabled = bounded === 0;
+        nextChunkBtn.disabled = bounded === currentPrimaryChunks.length - 1;
+
+        document.querySelectorAll("#xray-doc-pane .chunk-seg").forEach(function (seg) {
+          seg.classList.toggle("selected", Number(seg.dataset.chunkIdx) === bounded);
+        });
+        showChunkInspector(chunk);
+      }
+
+      function showChunkInspector(chunk) {
+        const box = document.getElementById("chunk-inspector-body");
+        box.replaceChildren();
+
+        [
+          ["Chunk ID", chunk.chunk_id],
+          ["Char Range", chunk.start_char + ".." + chunk.end_char + " (" + chunk.char_count + " chars \u00b7 ~" + chunk.est_tokens + " tok)"],
+          ["Pages", (chunk.page_numbers || []).join(", ") || "1"],
+          ["Table Row Split", chunk.split_table_with_header ? "Yes (headers preserved)" : "No"]
+        ].forEach(function (pair) {
+          const wrap = el("div", "kv-item");
+          wrap.appendChild(el("div", "kv-label", pair[0]));
+          wrap.appendChild(el("div", "kv-val", pair[1]));
+          box.appendChild(wrap);
+        });
+
+        const pathWrap = el("div", "kv-item");
+        pathWrap.appendChild(el("div", "kv-label", "Heading Breadcrumbs"));
+        const trail = el("div", "chip-trail");
+        if (chunk.heading_path && chunk.heading_path.length) {
+          chunk.heading_path.forEach(function (h) {
+            trail.appendChild(el("span", "pill-subtle", h));
+          });
+        } else {
+          trail.appendChild(el("span", "card-hint", "(none)"));
+        }
+        pathWrap.appendChild(trail);
+        box.appendChild(pathWrap);
+
+        const prefixWrap = el("div", "kv-item");
+        prefixWrap.appendChild(el("div", "kv-label", "Retrieval context_prefix"));
+        if (chunk.context_prefix) {
+          prefixWrap.appendChild(el("div", "prefix-preview", chunk.context_prefix));
+        } else {
+          prefixWrap.appendChild(el("div", "kv-val", "(none prepended)"));
+        }
+        box.appendChild(prefixWrap);
+      }
+
+      function scrollElementIntoPane(paneEl, targetEl) {
+        if (!paneEl || !targetEl) return;
+        const paneRect = paneEl.getBoundingClientRect();
+        const elemRect = targetEl.getBoundingClientRect();
+        const targetTop = elemRect.top - paneRect.top + paneEl.scrollTop - paneEl.clientHeight / 2 + elemRect.height / 2;
+        const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        paneEl.scrollTo({
+          top: Math.max(0, targetTop),
+          behavior: reduced ? "auto" : "smooth"
+        });
+      }
+
+      function focusDamageEvent(dmgIndex, docPaneEl) {
+        document.querySelectorAll("#doc-damage-list .damage-event-card").forEach(function (c, i) {
+          c.classList.toggle("active-dmg", i === dmgIndex);
+        });
+        const cardEl = document.querySelector('#doc-damage-list .damage-event-card[data-dmg-idx="' + dmgIndex + '"]');
+        if (cardEl && cardEl.scrollIntoView) cardEl.scrollIntoView({ block: "nearest" });
+        const badgeEl = docPaneEl.querySelector('.dmg-badge[data-dmg-idx="' + dmgIndex + '"]');
+        if (badgeEl) {
+          scrollElementIntoPane(docPaneEl, badgeEl);
+          badgeEl.classList.remove("pulse-highlight");
+          void badgeEl.offsetWidth;
+          badgeEl.classList.add("pulse-highlight");
+          setTimeout(function () { badgeEl.classList.remove("pulse-highlight"); }, 850);
+        }
+      }
+
+      function formatDamageTag(kind) {
+        return String(kind || "").replace(/_/g, " ").toUpperCase();
+      }
+
+      function renderPaneHeader(headerEl, docObj, stratName, paneLabel) {
+        headerEl.replaceChildren();
+        const chunks = docObj ? (((ctx.chunks_by_strategy || {})[stratName] || {})[docObj.doc_id] || []) : [];
+        const damages = docObj ? (((ctx.damage_by_strategy || {})[stratName] || {})[docObj.doc_id] || []) : [];
+        const stratAudit = auditByStrat[stratName];
+
+        const left = el("div", "toolbar-group");
+        left.appendChild(el("strong", "", paneLabel + ": " + stratName));
+        const dmgCount = damages.length;
+        left.appendChild(
+          makeStatusBadge(dmgCount === 0 ? "pass" : "fail", dmgCount === 0 ? "0 doc defects" : (dmgCount + " doc defects"))
+        );
+        headerEl.appendChild(left);
+
+        const stats = el("div", "pane-stats");
+        stats.appendChild(el("span", "", chunks.length + " chunks"));
+        if (stratAudit) {
+          stats.appendChild(el("span", "", "Corpus Damage: " + stratAudit.damage_score.toFixed(1)));
+          stats.appendChild(el("span", "", "Broken Tbl: " + stratAudit.broken_tables + " \u00b7 Split Code: " + stratAudit.split_code_blocks));
+        }
+        headerEl.appendChild(stats);
+      }
+
+      function renderPane(paneEl, docObj, stratName, isPrimary) {
+        paneEl.replaceChildren();
+        if (!docObj) { paneEl.textContent = "No documents available."; return []; }
+        const text = docObj.text || "";
+        const visibleLen = text.length;
+        const rawChunks = ((ctx.chunks_by_strategy || {})[stratName] || {})[docObj.doc_id] || [];
+        const rawDamages = ((ctx.damage_by_strategy || {})[stratName] || {})[docObj.doc_id] || [];
+        const visibleChunks = rawChunks.filter(function (c) { return c.start_char < visibleLen; }).map(function (c, i) {
+          return { raw: c, listIdx: i, start: Math.max(0, c.start_char), end: Math.min(visibleLen, c.end_char) };
+        });
+
+        const bpSet = new Set([0, visibleLen]);
+        visibleChunks.forEach(function (vc) { bpSet.add(vc.start); bpSet.add(vc.end); });
+        rawDamages.forEach(function (d) { if (d.cut_char >= 0 && d.cut_char <= visibleLen) bpSet.add(d.cut_char); });
+        (docObj.pages || []).forEach(function (p) { if (p.start_char >= 0 && p.start_char <= visibleLen) bpSet.add(p.start_char); });
+        const bps = Array.from(bpSet).sort(function (a, b) { return a - b; });
+
+        const pageAt = {};
+        (docObj.pages || []).forEach(function (p) { pageAt[p.start_char] = p.page_number; });
+        const dmgAt = {};
+        rawDamages.forEach(function (d, idx) {
+          if (!dmgAt[d.cut_char]) dmgAt[d.cut_char] = [];
+          dmgAt[d.cut_char].push({ ev: d, dmgIdx: idx });
+        });
+
+        for (let i = 0; i < bps.length - 1; i++) {
+          const a = bps[i], b = bps[i + 1];
+          if (pageAt[a] !== undefined) {
+            paneEl.appendChild(el("div", "page-ribbon", "Page " + pageAt[a]));
+          }
+          if (dmgAt[a]) {
+            dmgAt[a].forEach(function (entry) {
+              const chip = el("span", "dmg-badge", formatDamageTag(entry.ev.kind));
+              chip.title = entry.ev.explanation;
+              chip.dataset.dmgIdx = String(entry.dmgIdx);
+              if (isPrimary) {
+                chip.addEventListener("click", function () {
+                  focusDamageEvent(entry.dmgIdx, paneEl);
+                });
+              }
+              paneEl.appendChild(chip);
+            });
+          }
+          const covering = visibleChunks.filter(function (vc) { return vc.start <= a && vc.end >= b; });
+          const sliceText = text.slice(a, b);
+          if (!covering.length) {
+            paneEl.appendChild(document.createTextNode(sliceText));
+          } else {
+            const primary = covering[0].raw;
+            const listIdx = covering[0].listIdx;
+            const cls = "chunk-seg tint-" + (primary.chunk_index % 4) + (covering.length > 1 ? " overlap-seg" : "");
+            const span = el("span", cls);
+            span.dataset.chunkIdx = String(listIdx);
+            span.appendChild(document.createTextNode(sliceText));
+            if (covering.length > 1) {
+              const overlapNames = covering.map(function (c) { return c.raw.chunk_id; }).join(" + ");
+              span.title = primary.chunk_id + " (" + primary.start_char + ".." + primary.end_char + ") OVERLAP: " + overlapNames;
+            } else {
+              span.title = primary.chunk_id + " (" + primary.start_char + ".." + primary.end_char + ", ~" + primary.est_tokens + " tok)";
+            }
+            if (isPrimary) {
+              span.addEventListener("click", function () {
+                selectChunkByIndex(listIdx);
+              });
+            }
+            paneEl.appendChild(span);
+          }
+        }
+        return rawChunks;
+      }
+
+      function renderXRay() {
+        const docObj = docs.find(function (d) { return d.doc_id === docSelect.value; }) || docs[0];
+        const s1 = stratSelect.value;
+        document.querySelectorAll("#xray-strat-pills .strat-seg-btn").forEach(function (b) {
+          b.classList.toggle("active", b.dataset.strategy === s1);
+        });
+
+        const banner = document.getElementById("xray-truncation-banner");
+        if (docObj && docObj.truncated) {
+          banner.style.display = "block";
+          banner.textContent = "Viewer preview capped at " + docObj.text.length + " of " + docObj.total_chars + " characters for browser responsiveness; retrieval metrics ran on 100% of the full document.";
+        } else {
+          banner.style.display = "none";
+        }
+
+        const pane1 = document.getElementById("xray-doc-pane");
+        const pane2 = document.getElementById("xray-doc-pane-2");
+        const col2 = document.getElementById("xray-col-2");
+        const diffStrip = document.getElementById("xray-diff-strip");
+
+        renderPaneHeader(document.getElementById("xray-pane1-header"), docObj, s1, compareSideBySide ? "Left" : "Strategy");
+        currentPrimaryChunks = renderPane(pane1, docObj, s1, true);
+        selectChunkByIndex(Math.min(selectedChunkIndex, Math.max(0, currentPrimaryChunks.length - 1)));
+
+        if (compareSideBySide) {
+          const s2 = strat2Select.value;
+          col2.style.display = "flex";
+          renderPaneHeader(document.getElementById("xray-pane2-header"), docObj, s2, "Right");
+          renderPane(pane2, docObj, s2, false);
+
+          const a1 = auditByStrat[s1];
+          const a2 = auditByStrat[s2];
+          diffStrip.style.display = "flex";
+          diffStrip.replaceChildren();
+          if (a1 && a2) {
+            const diffDmg = a2.damage_score - a1.damage_score;
+            diffStrip.appendChild(
+              el(
+                "span",
+                "",
+                "Side-by-Side Comparison: " + s1 + " (Damage " + a1.damage_score.toFixed(1) + ") \u2192 " +
+                s2 + " (Damage " + a2.damage_score.toFixed(1) + ")"
+              )
+            );
+            diffStrip.appendChild(
+              el(
+                "span",
+                diffDmg <= 0 ? "text-pass" : "text-fail",
+                "Delta: " + (diffDmg >= 0 ? "+" : "") + diffDmg.toFixed(1) + " damage"
+              )
+            );
+          }
+        } else {
+          col2.style.display = "none";
+          diffStrip.style.display = "none";
+        }
+
+        const dmgList = document.getElementById("doc-damage-list");
+        const dmgCountWrap = document.getElementById("doc-damage-count-pill");
+        dmgList.replaceChildren();
+        dmgCountWrap.replaceChildren();
+        const dmgEvents = docObj ? (((ctx.damage_by_strategy || {})[s1] || {})[docObj.doc_id] || []) : [];
+        if (!dmgEvents.length) {
+          dmgCountWrap.appendChild(el("span", "dot-6 dot-pass"));
+          dmgCountWrap.appendChild(el("span", "text-pass", "0 events"));
+          dmgList.appendChild(el("div", "card-hint", "Zero structural damage detected under " + s1 + "."));
+        } else {
+          dmgCountWrap.appendChild(el("span", "dot-6 dot-fail"));
+          dmgCountWrap.appendChild(el("span", "text-fail", dmgEvents.length + " event" + (dmgEvents.length === 1 ? "" : "s")));
+          dmgEvents.forEach(function (ev, idx) {
+            const card = el("div", "damage-event-card");
+            card.dataset.dmgIdx = String(idx);
+            const top = el("div", "toolbar-group");
+            top.style.justifyContent = "space-between";
+            top.appendChild(el("span", "dmg-badge", formatDamageTag(ev.kind)));
+            top.appendChild(el("span", "card-hint tabular", "@" + ev.cut_char));
+            card.appendChild(top);
+            card.appendChild(el("div", "kv-val", ev.explanation));
+            card.addEventListener("click", function () {
+              focusDamageEvent(idx, pane1);
+            });
+            dmgList.appendChild(card);
+          });
+        }
+      }
+
+      let isSyncingScroll = false;
+      function attachSyncedScroll(srcPane, tgtPane) {
+        srcPane.addEventListener("scroll", function () {
+          if (!compareSideBySide || !syncScrollEnabled || isSyncingScroll) return;
+          const maxSrc = srcPane.scrollHeight - srcPane.clientHeight;
+          const maxTgt = tgtPane.scrollHeight - tgtPane.clientHeight;
+          if (maxSrc <= 0 || maxTgt <= 0) return;
+          isSyncingScroll = true;
+          tgtPane.scrollTop = (srcPane.scrollTop / maxSrc) * maxTgt;
+          requestAnimationFrame(function () { isSyncingScroll = false; });
+        });
+      }
+      attachSyncedScroll(document.getElementById("xray-doc-pane"), document.getElementById("xray-doc-pane-2"));
+      attachSyncedScroll(document.getElementById("xray-doc-pane-2"), document.getElementById("xray-doc-pane"));
+
+      overlapToggle.addEventListener("change", function () {
+        xrayLayout.classList.toggle("show-overlaps", overlapToggle.checked);
+      });
+      damageToggle.addEventListener("change", function () {
+        xrayLayout.classList.toggle("hide-dmg-badges", !damageToggle.checked);
+      });
+      syncToggle.addEventListener("change", function () {
+        syncScrollEnabled = syncToggle.checked;
+      });
+      prevChunkBtn.addEventListener("click", function () { selectChunkByIndex(selectedChunkIndex - 1); });
+      nextChunkBtn.addEventListener("click", function () { selectChunkByIndex(selectedChunkIndex + 1); });
+
+      document.addEventListener("keydown", function (e) {
+        const xrayTab = document.getElementById("tab-xray");
+        if (!xrayTab || !xrayTab.classList.contains("active")) return;
+        const tag = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : "";
+        if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
+        if (e.key === "ArrowLeft") {
+          e.preventDefault();
+          selectChunkByIndex(selectedChunkIndex - 1);
+        } else if (e.key === "ArrowRight") {
+          e.preventDefault();
+          selectChunkByIndex(selectedChunkIndex + 1);
+        }
+      });
+
+      document.getElementById("xray-compare-toggle").addEventListener("click", function (e) {
+        compareSideBySide = !compareSideBySide;
+        e.currentTarget.classList.toggle("active", compareSideBySide);
+        document.getElementById("xray-strat2-wrap").style.display = compareSideBySide ? "inline-flex" : "none";
+        document.getElementById("xray-sync-wrap").style.display = compareSideBySide ? "inline-flex" : "none";
+        xrayLayout.classList.toggle("side-by-side", compareSideBySide);
+        renderXRay();
+      });
+      docSelect.addEventListener("change", function () { selectedChunkIndex = 0; renderXRay(); });
+      stratSelect.addEventListener("change", function () { selectedChunkIndex = 0; renderXRay(); });
+      strat2Select.addEventListener("change", renderXRay);
+      if (docs.length && strategies.length) renderXRay();
+
+      // Cross-tab jump helper: Query Inspector -> Document X-Ray Map
+      function openXRayAt(stratName, docId, startChar, endChar) {
+        if (!docs.length || !strategies.length) return;
+        if (docSelect && docs.some(function (d) { return d.doc_id === docId; })) {
+          docSelect.value = docId;
+        }
+        if (stratSelect && strategies.indexOf(stratName) !== -1) {
+          stratSelect.value = stratName;
+        }
+        const docChunks = (((ctx.chunks_by_strategy || {})[stratSelect.value] || {})[docSelect.value]) || [];
+        let targetIdx = 0;
+        for (let i = 0; i < docChunks.length; i++) {
+          if (docChunks[i].start_char < endChar && docChunks[i].end_char > startChar) {
+            targetIdx = i;
+            break;
+          }
+        }
+        selectedChunkIndex = targetIdx;
+        renderXRay();
+        activateTab("xray");
+        requestAnimationFrame(function () {
+          const pane1 = document.getElementById("xray-doc-pane");
+          const targetSpan = pane1 ? pane1.querySelector('.chunk-seg[data-chunk-idx="' + targetIdx + '"]') : null;
+          if (targetSpan) scrollElementIntoPane(pane1, targetSpan);
+        });
+      }
+
+      // Tab 3: Query Failure Inspector
+      const qCellSelect = document.getElementById("q-cell-select");
+      const qCompareSelect = document.getElementById("q-compare-select");
+      const qSearchInput = document.getElementById("q-search");
+      const qSearchClear = document.getElementById("q-search-clear");
+      const qChangedWrap = document.getElementById("q-changed-only-wrap");
+      const qChangedInput = document.getElementById("q-changed-only");
+      const qCategoryPills = document.getElementById("q-category-pills");
+      const qCompareWinnerBtn = document.getElementById("q-compare-winner");
+
+      const noneOpt = el("option", "", "(none)"); noneOpt.value = "";
+      qCompareSelect.appendChild(noneOpt);
+      cells.forEach(function (c, i) {
+        const label = "#" + (i + 1) + " " + c.strategy + " + " + c.retriever + " (MRR " + c.metrics.mrr.toFixed(3) + ")";
+        const o1 = el("option", "", label); o1.value = String(i); qCellSelect.appendChild(o1);
+        const o2 = el("option", "", label); o2.value = String(i); qCompareSelect.appendChild(o2);
+      });
+      if (cells.length > 1) qCellSelect.value = String(cells.length - 1);
+
+      let qFilter = "all";
+      let qCategory = "all";
+      let qChangedOnly = false;
+      const resolvedById = {};
+      (ctx.resolved_queries || []).forEach(function (rq) { resolvedById[rq.query_id] = rq; });
+
+      const statusWeight = { fail: 0, degraded: 1, pass: 2 };
+
+      function compareOutcomes(curD, cmpD) {
+        if (!cmpD) return "unchanged";
+        const swCur = statusWeight[curD.status] || 0;
+        const swCmp = statusWeight[cmpD.status] || 0;
+        if (swCmp > swCur) return "improved";
+        if (swCmp < swCur) return "regressed";
+        const rCur = curD.observed_rank || 9999;
+        const rCmp = cmpD.observed_rank || 9999;
+        if (rCmp < rCur) return "improved";
+        if (rCmp > rCur) return "regressed";
+        if (cmpD.best_chunk_coverage > curD.best_chunk_coverage + 0.05) return "improved";
+        if (cmpD.best_chunk_coverage + 0.05 < curD.best_chunk_coverage) return "regressed";
+        return "unchanged";
+      }
+
+      function renderCategoryPills(diagnoses) {
+        const cats = Array.from(new Set((diagnoses || []).map(function (d) { return d.category || "general"; })));
+        if (qCategory !== "all" && cats.indexOf(qCategory) === -1) qCategory = "all";
+        qCategoryPills.replaceChildren();
+        const allBtn = el("button", "btn" + (qCategory === "all" ? " active" : ""), "All Categories");
+        allBtn.type = "button";
+        allBtn.addEventListener("click", function () { qCategory = "all"; renderQueries(); });
+        qCategoryPills.appendChild(allBtn);
+
+        cats.forEach(function (cat) {
+          const btn = el("button", "btn" + (qCategory === cat ? " active" : ""), cat);
+          btn.type = "button";
+          btn.addEventListener("click", function () { qCategory = cat; renderQueries(); });
+          qCategoryPills.appendChild(btn);
+        });
+      }
+
+      function getFilteredQueries() {
+        const cell = cells[Number(qCellSelect.value) || 0] || null;
+        const cmpCell = qCompareSelect.value !== "" ? cells[Number(qCompareSelect.value)] : null;
+        const cmpById = {};
+        if (cmpCell && cmpCell.diagnosis && cmpCell.diagnosis.diagnoses) {
+          cmpCell.diagnosis.diagnoses.forEach(function (d) { cmpById[d.query_id] = d; });
+        }
+        const allDiagnoses = (cell && cell.diagnosis && cell.diagnosis.diagnoses) ? cell.diagnosis.diagnoses : [];
+        const term = (qSearchInput.value || "").trim().toLowerCase();
+
+        const filtered = allDiagnoses.filter(function (d) {
+          if (qFilter !== "all" && d.status !== qFilter) return false;
+          if (qCategory !== "all" && (d.category || "general") !== qCategory) return false;
+          if (term) {
+            const hay = (d.question + " " + d.primary_cause + " " + d.query_id + " " + (d.category || "")).toLowerCase();
+            if (!hay.includes(term)) return false;
+          }
+          if (cmpCell && qChangedOnly) {
+            const deltaKind = compareOutcomes(d, cmpById[d.query_id]);
+            if (deltaKind === "unchanged") return false;
+          }
+          return true;
+        });
+
+        return { cell: cell, cmpCell: cmpCell, cmpById: cmpById, allDiagnoses: allDiagnoses, filtered: filtered };
+      }
+
+      function resetAllQueryFilters() {
+        qFilter = "all";
+        qCategory = "all";
+        qChangedOnly = false;
+        qChangedInput.checked = false;
+        qSearchInput.value = "";
+        qSearchClear.style.display = "none";
+        renderQueries();
+      }
+
+      function lookupChunkSnippet(stratName, docId, startChar, endChar) {
+        const docObj = docs.find(function (doc) { return doc.doc_id === docId; });
+        if (docObj && docObj.text && startChar < docObj.text.length) {
+          return docObj.text.slice(startChar, Math.min(docObj.text.length, endChar)).slice(0, 260);
+        }
+        const docChunks = (((ctx.chunks_by_strategy || {})[stratName] || {})[docId]) || [];
+        const matchChunk = docChunks.find(function (c) { return c.start_char === startChar && c.end_char === endChar; });
+        return matchChunk ? (matchChunk.preview || "(preview unavailable)") : "(truncated beyond preview window)";
+      }
+
+      function renderQueries() {
+        const listEl = document.getElementById("q-list");
+        const ratioEl = document.getElementById("q-ratio-bar");
+        const cmpSummaryEl = document.getElementById("q-compare-summary");
+        listEl.replaceChildren();
+        ratioEl.replaceChildren();
+        if (!cells.length) return;
+
+        const state = getFilteredQueries();
+        const cell = state.cell;
+        const cmpCell = state.cmpCell;
+        const cmpById = state.cmpById;
+        const allDiagnoses = state.allDiagnoses;
+        const filtered = state.filtered;
+
+        qChangedWrap.style.display = cmpCell ? "inline-flex" : "none";
+        qCompareWinnerBtn.classList.toggle("active", qCompareSelect.value === "0");
+        qSearchClear.style.display = qSearchInput.value ? "block" : "none";
+
+        let nPass = 0, nDeg = 0, nFail = 0;
+        allDiagnoses.forEach(function (d) {
+          if (d.status === "pass") nPass++;
+          else if (d.status === "degraded") nDeg++;
+          else nFail++;
+        });
+        const countsMap = { all: allDiagnoses.length, fail: nFail, degraded: nDeg, pass: nPass };
+        const labelsMap = { all: "All", fail: "Failed", degraded: "Degraded", pass: "Passed" };
+        document.querySelectorAll("#q-filter-pills .btn").forEach(function (b) {
+          const fKey = b.dataset.filter;
+          b.textContent = labelsMap[fKey] + " (" + (countsMap[fKey] || 0) + ")";
+          b.classList.toggle("active", qFilter === fKey);
+        });
+        renderCategoryPills(allDiagnoses);
+
+        const totalQ = Math.max(1, allDiagnoses.length);
+        const track = el("div", "q-ratio-track");
+        const segPass = el("div", "q-ratio-seg-pass"); segPass.style.width = ((nPass / totalQ) * 100).toFixed(2) + "%";
+        const segDeg = el("div", "q-ratio-seg-degraded"); segDeg.style.width = ((nDeg / totalQ) * 100).toFixed(2) + "%";
+        const segFail = el("div", "q-ratio-seg-fail"); segFail.style.width = ((nFail / totalQ) * 100).toFixed(2) + "%";
+        track.appendChild(segPass); track.appendChild(segDeg); track.appendChild(segFail);
+        ratioEl.appendChild(track);
+
+        const legendRow = el("div", "q-ratio-legend");
+        legendRow.appendChild(
+          el("span", "", cell.strategy + " + " + cell.retriever + " \u2014 Passed: " + nPass + " \u00b7 Degraded: " + nDeg + " \u00b7 Failed: " + nFail)
+        );
+        legendRow.appendChild(el("span", "", "Showing " + filtered.length + " of " + allDiagnoses.length + " queries"));
+        ratioEl.appendChild(legendRow);
+
+        if (cmpCell) {
+          let improved = 0, regressed = 0, unchanged = 0;
+          allDiagnoses.forEach(function (d) {
+            const kind = compareOutcomes(d, cmpById[d.query_id]);
+            if (kind === "improved") improved++;
+            else if (kind === "regressed") regressed++;
+            else unchanged++;
+          });
+          const mrrDelta = cmpCell.metrics.mrr - cell.metrics.mrr;
+          cmpSummaryEl.style.display = "flex";
+          cmpSummaryEl.replaceChildren();
+          cmpSummaryEl.appendChild(
+            el("span", "", cell.strategy + " + " + cell.retriever + " \u2192 " + cmpCell.strategy + " + " + cmpCell.retriever)
+          );
+          const rightGroup = el("div", "toolbar-group");
+          rightGroup.appendChild(el("span", "text-pass", "Improved: +" + improved));
+          rightGroup.appendChild(el("span", "rail-sep", "\u00b7"));
+          rightGroup.appendChild(el("span", regressed > 0 ? "text-fail" : "card-hint", "Regressed: " + regressed));
+          rightGroup.appendChild(el("span", "rail-sep", "\u00b7"));
+          rightGroup.appendChild(el("span", "card-hint", "Unchanged: " + unchanged));
+          rightGroup.appendChild(el("span", "rail-sep", "\u00b7"));
+          rightGroup.appendChild(
+            el("span", mrrDelta >= 0 ? "text-pass" : "text-fail", "MRR Delta: " + (mrrDelta >= 0 ? "+" : "") + mrrDelta.toFixed(3))
+          );
+          cmpSummaryEl.appendChild(rightGroup);
+        } else {
+          cmpSummaryEl.style.display = "none";
+        }
+
+        if (!filtered.length) {
+          const emptyCard = el("div", "card");
+          emptyCard.style.display = "flex";
+          emptyCard.style.justifyContent = "space-between";
+          emptyCard.style.alignItems = "center";
+          emptyCard.style.flexWrap = "wrap";
+          emptyCard.style.gap = "10px";
+          emptyCard.appendChild(el("span", "", "No queries match the current status, category, or search filters."));
+          const resetBtn = el("button", "btn active", "Reset Filters");
+          resetBtn.type = "button";
+          resetBtn.addEventListener("click", resetAllQueryFilters);
+          emptyCard.appendChild(resetBtn);
+          listEl.appendChild(emptyCard);
+          return;
+        }
+
+        const evalByQid = {};
+        (cell.query_results || []).forEach(function (qr) { evalByQid[qr.query_id] = qr; });
+
+        filtered.forEach(function (d) {
+          const card = el("div", "query-card status-" + d.status);
+          const head = el("div", "query-head");
+
+          const titleWrap = el("div", "q-title-wrap");
+          titleWrap.appendChild(el("span", "pill-subtle mono", d.query_id));
+          titleWrap.appendChild(el("span", "pill-subtle", d.category));
+          titleWrap.appendChild(el("span", "q-question", d.question));
+          head.appendChild(titleWrap);
+
+          const badges = el("div", "toolbar-group");
+          const stLabel = d.status === "pass" ? "Pass" : (d.status === "degraded" ? "Degraded" : "Failed");
+          badges.appendChild(makeStatusBadge(d.status, stLabel));
+          badges.appendChild(el("span", "pill-subtle mono", d.primary_cause));
+          head.appendChild(badges);
+          card.appendChild(head);
+
+          // Single clean horizontal metadata rail with working coverage fill bar
+          const rail = el("div", "q-metric-rail");
+          rail.appendChild(el("span", d.observed_rank === 1 ? "text-pass" : (!d.observed_rank ? "text-fail" : ""), "Rank " + (d.observed_rank ? "#" + d.observed_rank : "Miss")));
+          rail.appendChild(el("span", "rail-sep", "\u00b7"));
+          rail.appendChild(el("span", "", "BM25 " + (d.bm25_rank ? "#" + d.bm25_rank : "Miss")));
+          rail.appendChild(el("span", "rail-sep", "\u00b7"));
+          rail.appendChild(el("span", "", "Dense " + (d.dense_rank ? "#" + d.dense_rank : "Miss")));
+          rail.appendChild(el("span", "rail-sep", "\u00b7"));
+
+          const covPct = Math.max(0, Math.min(100, (d.best_chunk_coverage || 0) * 100));
+          const covWrap = el("span", "bar-wrap");
+          covWrap.appendChild(el("span", "", "Coverage " + covPct.toFixed(0) + "%"));
+          const covTrack = el("span", "bar-track");
+          const covFillClass = covPct >= 95 ? "fill-pass" : (covPct >= 50 ? "fill-warn" : "fill-fail");
+          const covFill = el("span", "bar-fill " + covFillClass);
+          covFill.style.width = covPct.toFixed(1) + "%";
+          covTrack.appendChild(covFill);
+          covWrap.appendChild(covTrack);
+          rail.appendChild(covWrap);
+          card.appendChild(rail);
+
+          // Ground Truth Evidence Box + Cross-tab X-Ray jump
+          const rq = resolvedById[d.query_id];
+          if (rq && rq.evidence && rq.evidence.length) {
+            const ev = rq.evidence[0];
+            const gtBox = el("div", "gt-box");
+            const gtHead = el("div", "gt-head");
+            gtHead.appendChild(el("span", "", "Ground Truth \u00b7 " + ev.doc_id + " (" + ev.start_char + ".." + ev.end_char + ")"));
+            const jumpBtn = el("button", "btn btn-ghost", "Open in X-Ray \u2192");
+            jumpBtn.type = "button";
+            jumpBtn.addEventListener("click", function () {
+              openXRayAt(cell.strategy, ev.doc_id, ev.start_char, ev.end_char);
+            });
+            gtHead.appendChild(jumpBtn);
+            gtBox.appendChild(gtHead);
+            gtBox.appendChild(el("div", "gt-text", ev.text_preview));
+            card.appendChild(gtBox);
+          }
+
+          // Clean subtle left-bordered Fix note
+          const fixEl = el("div", "fix-note");
+          fixEl.appendChild(el("strong", "", "Fix: "));
+          fixEl.appendChild(document.createTextNode(d.recommendation));
+          card.appendChild(fixEl);
+
+          // Before -> After Comparison
+          if (cmpCell && cmpById[d.query_id]) {
+            const cd = cmpById[d.query_id];
+            const outcome = compareOutcomes(d, cd);
+            const cmpBox = el("div", "cmp-box");
+
+            const colBefore = el("div", "cmp-col");
+            colBefore.appendChild(el("div", "kv-label", "Primary: " + cell.strategy + " + " + cell.retriever));
+            const bMeta = el("div", "q-metric-rail");
+            bMeta.style.marginBottom = "0";
+            bMeta.appendChild(makeStatusBadge(d.status, d.status.toUpperCase()));
+            bMeta.appendChild(el("span", "rail-sep", "\u00b7"));
+            bMeta.appendChild(el("span", "", "Rank " + (d.observed_rank ? "#" + d.observed_rank : "Miss")));
+            bMeta.appendChild(el("span", "rail-sep", "\u00b7"));
+            bMeta.appendChild(el("span", "", "Cov " + (d.best_chunk_coverage * 100).toFixed(0) + "%"));
+            colBefore.appendChild(bMeta);
+
+            const colAfter = el("div", "cmp-col");
+            const aHead = el("div", "toolbar-group");
+            aHead.style.justifyContent = "space-between";
+            aHead.appendChild(el("span", "kv-label", "Compare: " + cmpCell.strategy + " + " + cmpCell.retriever));
+            if (outcome === "improved") aHead.appendChild(el("span", "text-pass", "IMPROVED \u2191"));
+            else if (outcome === "regressed") aHead.appendChild(el("span", "text-fail", "REGRESSED \u2193"));
+            else aHead.appendChild(el("span", "card-hint", "SAME"));
+            colAfter.appendChild(aHead);
+
+            const aMeta = el("div", "q-metric-rail");
+            aMeta.style.marginBottom = "0";
+            aMeta.appendChild(makeStatusBadge(cd.status, d.status.toUpperCase() + " \u2192 " + cd.status.toUpperCase()));
+            aMeta.appendChild(el("span", "rail-sep", "\u00b7"));
+            aMeta.appendChild(el("span", "", (d.observed_rank ? "#" + d.observed_rank : "Miss") + " \u2192 " + (cd.observed_rank ? "#" + cd.observed_rank : "Miss")));
+            aMeta.appendChild(el("span", "rail-sep", "\u00b7"));
+            aMeta.appendChild(el("span", "", "Cov " + (cd.best_chunk_coverage * 100).toFixed(0) + "%"));
+            if ((d.overlapping_damage || []).length > 0 && (cd.overlapping_damage || []).length === 0) {
+              aMeta.appendChild(el("span", "rail-sep", "\u00b7"));
+              aMeta.appendChild(el("span", "text-pass", "Damage Fixed"));
+            }
+            colAfter.appendChild(aMeta);
+
+            cmpBox.appendChild(colBefore);
+            cmpBox.appendChild(colAfter);
+            card.appendChild(cmpBox);
+          }
+
+          // Collapsible Evidence & Top-K Hits Drawer
+          const qr = evalByQid[d.query_id];
+          const hits = qr ? (qr.hits || []) : [];
+          const drawer = el("details", "hits-drawer");
+          drawer.appendChild(el("summary", "", "Evidence & Top-" + hits.length + " Retrieved Chunks"));
+          const evLine = el("div", "kv-val", d.evidence_summary);
+          evLine.style.marginTop = "6px";
+          drawer.appendChild(evLine);
+
+          hits.forEach(function (hit) {
+            const hRow = el("div", "hit-row");
+            const hMeta = el("div", "hit-meta");
+            hMeta.appendChild(el("strong", "", "#" + hit.rank + " " + hit.chunk_id));
+            hMeta.appendChild(el("span", "", hit.doc_id + " (" + hit.start_char + ".." + hit.end_char + ")"));
+            hMeta.appendChild(el("span", "", "score=" + hit.score.toFixed(4)));
+            hRow.appendChild(hMeta);
+            hRow.appendChild(
+              el("div", "hit-snippet", lookupChunkSnippet(cell.strategy, hit.doc_id, hit.start_char, hit.end_char))
+            );
+            drawer.appendChild(hRow);
+          });
+          card.appendChild(drawer);
+
+          listEl.appendChild(card);
+        });
+      }
+
+      function openQueriesForCell(cellIndex, compareIndex) {
+        if (!cells.length) return;
+        qCellSelect.value = String(cellIndex);
+        if (compareIndex !== undefined && compareIndex !== null && compareIndex !== cellIndex) {
+          qCompareSelect.value = String(compareIndex);
+        }
+        renderQueries();
+        activateTab("queries");
+      }
+
+      document.querySelectorAll("#q-filter-pills .btn").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          qFilter = btn.dataset.filter;
+          renderQueries();
+        });
+      });
+      qCellSelect.addEventListener("change", renderQueries);
+      qCompareSelect.addEventListener("change", renderQueries);
+      qChangedInput.addEventListener("change", function () { qChangedOnly = qChangedInput.checked; renderQueries(); });
+      qCompareWinnerBtn.addEventListener("click", function () {
+        if (!cells.length) return;
+        qCompareSelect.value = qCompareSelect.value === "0" ? "" : "0";
+        renderQueries();
+      });
+      qSearchInput.addEventListener("input", renderQueries);
+      qSearchClear.addEventListener("click", function () {
+        qSearchInput.value = "";
+        renderQueries();
+        qSearchInput.focus();
+      });
+      renderQueries();
+
+      // Tab 4: Clean Hairline Methodology Bento Grid
+      const bentoEl = document.getElementById("methodology-bento");
+      const cfg = report.config || {};
+      const rerankRan = cells.some(function (c) {
+        return String(c.retriever || "").toLowerCase().indexOf("rerank") !== -1;
+      }) || ((cfg.retrievers || []).some(function (r) {
+        return String(r).toLowerCase().indexOf("rerank") !== -1;
+      }));
+      const rerankerDisplay = !rerankRan
+        ? "Disabled"
+        : (cfg.use_mock_models ? "MockRerankerBackend" : (cfg.reranker_model || "ms-marco-MiniLM"));
+
+      // Card 1: Experiment Parameters
+      const card1 = el("div", "bento-card");
+      card1.appendChild(el("h3", "card-title", "1. Experiment Parameters"));
+      card1.appendChild(el("p", "card-hint", "Runtime configuration & backends for this run"));
+      const defGrid = el("div", "param-def-grid");
+      [
+        ["Chunk Size", (cfg.chunk_size || 0) + " chars"],
+        ["Chunk Overlap", (cfg.chunk_overlap || 0) + " chars"],
+        ["Top K", String(topK)],
+        ["Min Span Cov", String(cfg.min_coverage || 0.5)],
+        ["Embedding Model", cfg.use_mock_models ? "HashEmbedder (Mock)" : (cfg.embedding_model || "BAAI/bge-small-en-v1.5")],
+        ["Reranker Model", rerankerDisplay],
+        ["Corpus Scale", (report.doc_count || 0) + " docs / " + (report.query_count || 0) + " queries"],
+        ["SQLite Cache", (report.cache_hits || 0) + " hits / " + (report.cache_misses || 0) + " misses"]
+      ].forEach(function (pair) {
+        const row = el("div", "kv-line-row");
+        row.appendChild(el("span", "card-hint", pair[0]));
+        row.appendChild(el("span", "mono", pair[1]));
+        defGrid.appendChild(row);
+      });
+      card1.appendChild(defGrid);
+      bentoEl.appendChild(card1);
+
+      // Card 2: Metric Quick-Reference
+      const card2 = el("div", "bento-card");
+      card2.appendChild(el("h3", "card-title", "2. Metric Quick-Reference"));
+      card2.appendChild(el("p", "card-hint", "Definitions for every Overview & Leaderboard column"));
+      const mList = el("div", "metric-def-list");
+      [
+        ["Recall@K", "Share of ground-truth evidence spans retrieved within top K chunks (>= min_coverage)."],
+        ["MRR", "Mean Reciprocal Rank (1 / first relevant rank); rewards placing the true chunk at #1."],
+        ["NDCG@K", "Graded ranking quality with per-evidence deduplication so duplicate hits cannot exceed 1.0."],
+        ["Span Cov", "Fraction of the true answer preserved inside the single highest-overlap retrieved chunk."],
+        ["Frag%", "Percentage of queries where no single chunk kept 100% of the ground-truth answer intact."],
+        ["Damage Score", "10 broken tables + 8 split code + 5 orphan headings + 2 mid-cuts + 2 oversized + 1 tiny."]
+      ].forEach(function (item) {
+        const row = el("div", "metric-def-row");
+        row.appendChild(el("span", "mono", item[0]));
+        row.appendChild(el("span", "card-hint", item[1]));
+        mList.appendChild(row);
+      });
+      card2.appendChild(mList);
+      bentoEl.appendChild(card2);
+
+      // Card 3: Methodology & Reproducibility
+      const card3 = el("div", "bento-card");
+      card3.appendChild(el("h3", "card-title", "3. Methodology & Reproducibility"));
+      card3.appendChild(el("p", "card-hint", "Coordinate guarantees and shared index notes"));
+      const notes = report.methodology_notes || [];
+      if (!notes.length) {
+        card3.appendChild(el("p", "card-hint", "No extra methodology notes emitted for this run."));
+      } else {
+        notes.forEach(function (note) {
+          const row = el("div", "note-row");
+          const check = svgEl("svg", {
+            width: 14,
+            height: 14,
+            viewBox: "0 0 24 24",
+            fill: "none",
+            stroke: "currentColor",
+            "stroke-width": 2.2,
+            "stroke-linecap": "round",
+            "stroke-linejoin": "round",
+            class: "note-dot"
+          });
+          check.appendChild(svgEl("path", { d: "M20 6 9 17l-5-5" }));
+          row.appendChild(check);
+          row.appendChild(el("span", "", note));
+          card3.appendChild(row);
+        });
+      }
+      if ((report.resolution_warnings || []).length) {
+        const warnBox = el("div", "notice-banner");
+        warnBox.style.marginTop = "12px";
+        warnBox.appendChild(el("strong", "", "Dataset Resolution Warnings (" + report.resolution_warnings.length + "):"));
+        report.resolution_warnings.forEach(function (w) {
+          warnBox.appendChild(el("div", "", "\u2022 " + w));
+        });
+        card3.appendChild(warnBox);
+      }
+      bentoEl.appendChild(card3);
+
+      // Card 4: Honest Scope & Limitations
+      const card4 = el("div", "bento-card");
+      card4.appendChild(el("h3", "card-title", "4. Honest Scope & Limitations"));
+      card4.appendChild(el("p", "card-hint", "Explicit boundaries of deterministic retrieval auditing"));
+      [
+        ["Retrieval Only \u2014", "ChunkXRay evaluates ingestion offsets, chunk structure, and top-K ranking quality, not downstream LLM synthesis or hallucination."],
+        ["Embedded Text PDFs Only \u2014", "Image-only or scanned PDF pages lack an embedded text layer and require external OCR; ChunkXRay emits explicit ingest warnings rather than failing silently."],
+        ["Offline Self-Contained Report \u2014", "Zero external CDN requests, fonts, or scripts are used. Large docs (> 150,000 chars) cap the DOM preview for responsiveness while 100% of text is scored."],
+        ["Character Offset Invariant \u2014", "Every highlight and evaluation match verifies doc.text[start_char:end_char] == chunk.text under \\r\\n \u2192 \\n normalization."]
+      ].forEach(function (pair) {
+        const row = el("div", "note-row");
+        const dot = el("span", "dot-6 dot-degraded");
+        dot.style.marginTop = "6px";
+        row.appendChild(dot);
+        const textSpan = el("span");
+        textSpan.appendChild(el("strong", "", pair[0] + " "));
+        textSpan.appendChild(document.createTextNode(pair[1]));
+        row.appendChild(textSpan);
+        card4.appendChild(row);
+      });
+      bentoEl.appendChild(card4);
+    })();
+  </script>
+</body>
+</html>

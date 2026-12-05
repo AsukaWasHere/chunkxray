@@ -1,0 +1,111 @@
+name: orbitkv-v2.4-synthetic-demo
+queries:
+  - query_id: q_table_01
+    question: What is the monthly price and P99 latency target for the Orbit-Dedicated plan?
+    category: table_lookup
+    evidence:
+      - doc_id: api_reference.md
+        text: "| Orbit-Dedicated | 1 TiB | 2,500,000 | 0.9 ms | 5 | 90 days | $6,200 |"
+
+  - query_id: q_table_02
+    question: How many operations per second and snapshot retention days does Orbit-Scale allow?
+    category: table_lookup
+    evidence:
+      - doc_id: api_reference.md
+        text: "| Orbit-Scale | 128 GiB | 320,000 | 1.8 ms | 3 | 30 days | $950 |"
+
+  - query_id: q_table_03
+    question: Which replication topology achieves 0 sec RPO and 20 sec RTO across zones with a witness?
+    category: table_lookup
+    evidence:
+      - doc_id: architecture_brief.pdf
+        text: "|Hybrid-DR|Zone + Witness|0 sec|20 sec|"
+
+  - query_id: q_table_04
+    question: What critical threshold triggers online page defragmentation for slab fragmentation?
+    category: table_lookup
+    evidence:
+      - doc_id: operations_runbook.md
+        text: "| `orbit_slab_fragmentation_pct` | 18% | 30% | Trigger online page defrag |"
+
+  - query_id: q_code_01
+    question: In the Python OrbitClient example, what read_timeout_ms and RetryPolicy settings prevent leader election stampedes?
+    category: code_snippet
+    evidence:
+      - doc_id: api_reference.md
+        text: |
+          policy = RetryPolicy(max_retries=4, base_delay_ms=25, jitter="full")
+          client = OrbitClient(
+              endpoints=["kv-eu1.internal:7443", "kv-eu2.internal:7443"],
+              tls_verify=True,
+              read_timeout_ms=120,
+              retry_policy=policy,
+          )
+
+  - query_id: q_code_02
+    question: Which orbitctl CLI flags provision prod-ring-01 with mutual TLS and per-commit WAL syncing?
+    category: code_snippet
+    evidence:
+      - doc_id: api_reference.md
+        text: |
+          orbitctl cluster create prod-ring-01 \
+            --tier Orbit-Scale \
+            --nodes 3 \
+            --mtls-ca /etc/orbitkv/ca.pem \
+            --wal-sync-mode every-commit
+
+  - query_id: q_kw_01
+    question: How do you recover from ORB_ERR_4092 during a compare_and_swap lease renewal?
+    category: exact_keyword
+    evidence:
+      - doc_id: api_reference.md
+        text: "`ORB_ERR_4092` indicates a client submitted a conditional `compare_and_swap` write with a monotonically older fencing epoch after a shard rebalance."
+
+  - query_id: q_kw_02
+    question: What does ORB_ERR_5108 mean and which orbitctl command resolves it without disabling quorum writes?
+    category: exact_keyword
+    evidence:
+      - doc_id: api_reference.md
+        text: "Evict unreachable learners with `orbitctl ring prune-unreachable` instead of disabling strict quorum writes."
+
+  - query_id: q_kw_03
+    question: Which environment setting mitigates ORB_ERR_6301 snapshot backpressure during cold-start peer replacement?
+    category: exact_keyword
+    evidence:
+      - doc_id: architecture_brief.pdf
+        text: "During peer replacement, error code ORB_ERR_6301 signals snapshot stream backpressure when inbound bandwidth exceeds 400 MB/s. Set ORB_BOOTSTRAP_WINDOW=45s to pace peer chunk hydration cleanly."
+
+  - query_id: q_sem_01
+    question: How can engineers roll back corrupted database state to a clean backup?
+    category: semantic_paraphrase
+    evidence:
+      - doc_id: operations_runbook.md
+        text: "operators can revert the cluster ring to an earlier healthy point in time using immutable epoch checkpoints archived on object storage."
+
+  - query_id: q_sem_02
+    question: Why mirror mutations synchronously onto flash drives to stabilize p99 performance following a server crash?
+    category: semantic_paraphrase
+    evidence:
+      - doc_id: operations_runbook.md
+        text: "Keeping hot entries resident on local NVMe prevents cold-cache storms and keeps read tail latency bounded immediately after unexpected daemon restarts."
+
+  - query_id: q_sem_03
+    question: How are logical buckets partitioned across physical servers and how do members broadcast state versions?
+    category: semantic_paraphrase
+    evidence:
+      - doc_id: architecture_brief.pdf
+        text: "OrbitKV maps 4,096 virtual token slots across physical storage nodes using XXHash64 rendezvous hashing. Every slot assignment carries a 64-bit epoch counter propagated over UDP gossip every 200 milliseconds."
+
+  - query_id: q_head_01
+    question: What network degradation rule applies under Isolating Flapping Availability Zones?
+    category: heading_dependent
+    evidence:
+      - doc_id: operations_runbook.md
+        text: "When inter-zone packet loss exceeds 8% for thirty consecutive seconds, remove the degraded zone from active read routing using `orbitctl az drain --zone az-west-2 --reason packet-loss`."
+
+  - query_id: q_head_02
+    question: During Evicting Orphaned Consumer Leases, how do operators safely inspect and clear stale locks?
+    category: heading_dependent
+    evidence:
+      - doc_id: operations_runbook.md
+        text: "Query idle holders older than `300s` with `orbitctl locks list --stale` and release them cleanly rather than flushing the whole keyspace."
