@@ -9,14 +9,9 @@ import {
   useReducedMotion,
   useSpring,
   useTransform,
-  useVelocity,
 } from "motion/react";
 import type { LucideIcon } from "lucide-react";
-import {
-  LiquidGlassLensFilter,
-  LiquidGlassMergeFilter,
-} from "@/components/ui/liquid-glass-lens";
-export { LiquidGlassMergeFilter };
+import { LiquidGlassLens } from "@/components/ui/liquid-glass";
 
 export type CorbelTheme = "light" | "dark";
 export type CorbelPalette = "mono" | "pastel" | "ocean" | "sage";
@@ -254,47 +249,21 @@ export interface PillItem<T extends string> {
 }
 
 /**
- * Reusable Liquid Glass container isolating `aria-hidden` liquid-merge
- * silhouettes (`z-[1]`) cleanly behind crisp foreground controls (`z-[2]`).
- */
-export function LiquidGlassContainer({
-  className = "",
-  children,
-  mergeElements,
-}: {
-  className?: string;
-  children: React.ReactNode;
-  mergeElements?: React.ReactNode;
-}) {
-  return (
-    <div className={`cb-glass-container relative ${className}`.trim()}>
-      {mergeElements && (
-        <div aria-hidden="true" className="cb-glass-merge-layer">
-          {mergeElements}
-        </div>
-      )}
-      <div className="relative z-[2] flex items-center gap-2.5 flex-wrap">
-        {children}
-      </div>
-    </div>
-  );
-}
-
-/**
- * Draggable Liquid Glass PillTabs with SVG feDisplacementMap RGB chromatic refraction,
+ * Draggable Liquid Glass PillTabs with Snell's-law squircle-dome refraction,
  * subtle vertical water-droplet bulge during glide/drag, and pointer-capture scrubbing.
  */
 export function PillTabs<T extends string>({
   tabs,
   value,
   onChange,
+  theme = "dark",
 }: {
   tabs: ReadonlyArray<PillItem<T>>;
   value: T;
   onChange: (next: T) => void;
+  theme?: CorbelTheme;
 }) {
-  const rawUid = useId().replace(/:/g, "");
-  const filterId = `lg-pill-lens-${rawUid}`;
+  const isDark = theme === "dark";
 
   const navRef = useRef<HTMLDivElement>(null);
   const btnRefs = useRef<Record<string, HTMLButtonElement | null>>({});
@@ -316,11 +285,8 @@ export function PillTabs<T extends string>({
     previewTab: T;
   } | null>(null);
 
-  const [refractReady, setRefractReady] = useState(false);
-  const [isHovering, setIsHovering] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const [isSettling, setIsSettling] = useState(false);
-  const [hoveredTabId, setHoveredTabId] = useState<T | null>(null);
   const [dragPreviewTab, setDragPreviewTab] = useState<T | null>(null);
 
   const reducedMotion = useReducedMotion();
@@ -333,20 +299,13 @@ export function PillTabs<T extends string>({
   const topMv = useMotionValue(4);
   const hMv = useMotionValue(32);
   const opacityMv = useMotionValue(0);
-  const hoverLeftMv = useMotionValue(0);
-  const hoverTopMv = useMotionValue(4);
-  const hoverWMv = useMotionValue(0);
-  const hoverHMv = useMotionValue(32);
-  const hoverOpMv = useMotionValue(0);
+  const trackWMv = useMotionValue(0);
+  const trackHMv = useMotionValue(40);
 
   const xSpring = useSpring(xMv, springCfg);
   const wSpring = useSpring(wMv, springCfg);
-  const velX = useVelocity(xSpring);
-  const stretchX = useTransform(
-    velX,
-    [-1600, 0, 1600],
-    reducedMotion ? [1, 1, 1] : [1.08, 1, 1.08],
-  );
+  const mirrorX = useTransform(xSpring, (v) => -v);
+  const mirrorY = useTransform(topMv, (v) => -v);
 
   const triggerSettle = useCallback(() => {
     if (reducedMotion) return;
@@ -402,6 +361,12 @@ export function PillTabs<T extends string>({
     const activeRect = rects[value];
     if (!activeRect) return;
 
+    const nav = navRef.current;
+    if (nav) {
+      trackWMv.jump(nav.clientWidth);
+      trackHMv.jump(nav.clientHeight);
+    }
+
     topMv.jump(activeRect.top);
     hMv.jump(activeRect.height);
     opacityMv.jump(1);
@@ -417,33 +382,31 @@ export function PillTabs<T extends string>({
       wMv.set(activeRect.width);
     }
 
-    const onResize = () => {
+    const syncGeometry = () => {
       const updated = measureAll();
       const curr = updated[value];
       if (!curr) return;
+      if (navRef.current) {
+        trackWMv.jump(navRef.current.clientWidth);
+        trackHMv.jump(navRef.current.clientHeight);
+      }
       topMv.jump(curr.top);
       hMv.jump(curr.height);
       xMv.jump(curr.left);
       wMv.jump(curr.width);
     };
-    window.addEventListener("resize", onResize);
-    return () => window.removeEventListener("resize", onResize);
-  }, [value, isDragging, measureAll, xMv, wMv, topMv, hMv, opacityMv, xSpring, wSpring]);
 
-  useLayoutEffect(() => {
-    const hoverTarget = hoveredTabId ?? dragPreviewTab;
-    if (!hoverTarget || hoverTarget === value) {
-      hoverOpMv.jump(0);
-      return;
+    let ro: ResizeObserver | null = null;
+    if (nav && typeof ResizeObserver !== "undefined") {
+      ro = new ResizeObserver(syncGeometry);
+      ro.observe(nav);
     }
-    const r = rectsRef.current[hoverTarget];
-    if (!r) return;
-    hoverLeftMv.jump(r.left);
-    hoverTopMv.jump(r.top);
-    hoverWMv.jump(r.width);
-    hoverHMv.jump(r.height);
-    hoverOpMv.jump(1);
-  }, [hoveredTabId, dragPreviewTab, value, hoverLeftMv, hoverTopMv, hoverWMv, hoverHMv, hoverOpMv]);
+    window.addEventListener("resize", syncGeometry);
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener("resize", syncGeometry);
+    };
+  }, [value, isDragging, measureAll, xMv, wMv, topMv, hMv, opacityMv, trackWMv, trackHMv, xSpring, wSpring]);
 
   const findNearestTab = useCallback(
     (centerX: number): T => {
@@ -499,7 +462,7 @@ export function PillTabs<T extends string>({
     if (!drag || !nav) return;
 
     if (!drag.dragging) {
-      if (Math.abs(e.clientX - drag.startX) < 6) return;
+      if (Math.abs(e.clientX - drag.startX) <= 8) return;
       drag.dragging = true;
       setIsDragging(true);
       try {
@@ -565,59 +528,26 @@ export function PillTabs<T extends string>({
   };
 
   const highlightedId = dragPreviewTab ?? value;
-  const isLifted = isDragging || isSettling;
-  const dropletStyle = {
-    "--lg-refract-filter": `url(#${filterId}) brightness(1.04) saturate(1.25)`,
-  } as React.CSSProperties;
+  const dropletScale = reducedMotion
+    ? 1
+    : isDragging
+      ? 1.07
+      : isSettling
+        ? 1.04
+        : 1;
 
   return (
     <div
       ref={navRef}
       role="tablist"
       aria-label="Primary dashboard views"
-      onMouseEnter={() => setIsHovering(true)}
-      onMouseLeave={() => {
-        setIsHovering(false);
-        setHoveredTabId(null);
-      }}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={finishDrag}
       onPointerCancel={finishDrag}
       className="cb-liquid-track relative inline-flex items-center gap-1 rounded-full p-1 select-none"
     >
-      <LiquidGlassLensFilter
-        filterId={filterId}
-        scale={22}
-        aberration={5}
-        onSupportChange={setRefractReady}
-      />
-
-      {/* Dedicated Liquid-Merge Silhouette Layer (strictly background, never blurs text) */}
-      <div aria-hidden="true" className="cb-glass-merge-layer rounded-full">
-        <motion.div
-          className="cb-glass-merge-blob absolute top-0 left-0"
-          style={{
-            x: xSpring,
-            width: wSpring,
-            top: topMv,
-            height: hMv,
-            opacity: opacityMv,
-          }}
-        />
-        <motion.div
-          className="cb-glass-merge-blob absolute top-0 left-0"
-          style={{
-            x: hoverLeftMv,
-            width: hoverWMv,
-            top: hoverTopMv,
-            height: hoverHMv,
-            opacity: hoverOpMv,
-          }}
-        />
-      </div>
-
-      {/* Base clickable/keyboard tab buttons underneath the clear floating droplet */}
+      {/* Layer 1: Real Interactive Tab Buttons (z-[1]) */}
       {tabs.map((tab, idx) => {
         const Icon = tab.icon;
         const isActive = tab.id === value;
@@ -633,9 +563,6 @@ export function PillTabs<T extends string>({
             aria-selected={isActive}
             aria-current={isActive ? "page" : undefined}
             type="button"
-            onMouseEnter={() => setHoveredTabId(tab.id)}
-            onFocus={() => setHoveredTabId(tab.id)}
-            onBlur={() => setHoveredTabId(null)}
             onClick={() => {
               if (suppressClickRef.current) return;
               selectTab(tab.id);
@@ -654,7 +581,7 @@ export function PillTabs<T extends string>({
                 btnRefs.current[nextTab]?.focus();
               }
             }}
-            className="cb-glass-btn relative z-[3] rounded-full px-3.5 py-1.5 text-xs sm:text-sm font-bold whitespace-nowrap cursor-pointer inline-flex items-center gap-1.5 transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current"
+            className="cb-glass-btn relative z-[1] rounded-full px-3.5 py-1.5 text-xs sm:text-sm font-bold whitespace-nowrap cursor-pointer inline-flex items-center gap-1.5 transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current"
             style={{
               color: isLit ? "var(--lg-tab-active)" : "var(--lg-tab-inactive)",
               opacity: isLit ? 1 : 0.72,
@@ -678,31 +605,91 @@ export function PillTabs<T extends string>({
         );
       })}
 
-      {/* Clear Refractive Liquid Glass Droplet Floating OVER Tabs */}
+      {/* Layer 2: Floating Refractive Droplet + Counter-Shifted Mirror Row (z-10, pointer-events-none) */}
       <motion.div
         aria-hidden="true"
         className="pointer-events-none absolute top-0 left-0 z-10"
         style={{
           x: xSpring,
+          y: topMv,
           width: wSpring,
-          top: topMv,
           height: hMv,
           opacity: opacityMv,
-          scaleX: stretchX,
           transformOrigin: "center",
+          willChange: "transform",
         }}
       >
         <motion.div
-          data-refract={refractReady ? "true" : "false"}
-          data-lifted={isLifted ? "true" : "false"}
-          className="cb-liquid-droplet w-full h-full rounded-full"
-          style={dropletStyle}
-          animate={{
-            scaleX: reducedMotion ? 1 : isLifted ? 1.06 : isHovering ? 1.02 : 1,
-            scaleY: reducedMotion ? 1 : isLifted ? 1.18 : isHovering ? 1.05 : 1,
-          }}
+          className="h-full w-full rounded-full"
+          animate={{ scale: dropletScale }}
           transition={{ type: "spring", stiffness: 420, damping: 28 }}
-        />
+        >
+          <LiquidGlassLens
+            radius={999}
+            bevelDepth={10}
+            scale={18}
+            aberration={2.5}
+            verticalGain={0.22}
+            frost={0}
+            overlay={
+              <div
+                className="pointer-events-none absolute inset-0 z-[2] rounded-full"
+                style={{
+                  background: isDark
+                    ? "linear-gradient(180deg, rgba(255,255,255,0.12) 0%, rgba(255,255,255,0.01) 46%, rgba(255,255,255,0.05) 100%)"
+                    : "linear-gradient(180deg, rgba(255,255,255,0.52) 0%, rgba(255,255,255,0.06) 46%, rgba(255,255,255,0.22) 100%)",
+                  boxShadow: isDark
+                    ? "0 8px 22px rgba(0,0,0,0.46), inset 0 1.5px 0 rgba(255,255,255,0.62), inset 0 -1px 0 rgba(255,255,255,0.18)"
+                    : "0 8px 22px rgba(15,23,42,0.18), inset 0 1.5px 0 rgba(255,255,255,0.94), inset 0 -1px 0 rgba(15,23,42,0.12)",
+                }}
+              />
+            }
+          >
+            {/* Opaque-matched track fill occludes unbent underlying buttons (zero double text) */}
+            <div
+              className="relative h-full w-full"
+              style={{ backgroundColor: "var(--cb-lens-bg)" }}
+            >
+              {/* Counter-shifted exact mirror copy of the tab row */}
+              <motion.div
+                aria-hidden="true"
+                className="pointer-events-none absolute top-0 left-0 inline-flex items-center gap-1 p-1 whitespace-nowrap"
+                style={{
+                  x: mirrorX,
+                  y: mirrorY,
+                  width: trackWMv,
+                  height: trackHMv,
+                }}
+              >
+                {tabs.map((tab) => {
+                  const Icon = tab.icon;
+                  return (
+                    <div
+                      key={`mirror-${tab.id}`}
+                      className="rounded-full px-3.5 py-1.5 text-xs sm:text-sm font-bold whitespace-nowrap inline-flex items-center gap-1.5"
+                      style={{ color: "var(--cb-lens-ink)" }}
+                    >
+                      {Icon && <Icon className="h-3.5 w-3.5 shrink-0" />}
+                      <span>{tab.label}</span>
+                      {typeof tab.badge === "number" && tab.badge > 0 && (
+                        <span
+                          className="rounded-full px-1.5 py-0.5 text-[10px] font-semibold leading-none"
+                          style={{
+                            background: "var(--lg-well-bg)",
+                            color: "var(--cb-lens-ink)",
+                            boxShadow: "var(--lg-well-shadow)",
+                          }}
+                        >
+                          {tab.badge}
+                        </span>
+                      )}
+                    </div>
+                  );
+                })}
+              </motion.div>
+            </div>
+          </LiquidGlassLens>
+        </motion.div>
       </motion.div>
     </div>
   );

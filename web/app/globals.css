@@ -93,10 +93,10 @@
   --lg-dock-active-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.78) 0%, rgba(255, 255, 255, 0.42) 100%);
   --lg-dock-active-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.94), 0 3px 10px -2px rgba(15, 23, 42, 0.14), 0 0 0 1px rgba(15, 23, 42, 0.06);
   --lg-dock-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.90), inset 0 -1px 0 rgba(15, 23, 42, 0.08), 0 16px 36px -14px rgba(15, 23, 42, 0.20);
-  --lg-track-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.78) 0%, rgba(244, 247, 251, 0.62) 100%);
+  --lg-track-bg: linear-gradient(180deg, rgba(244, 246, 248, 0.90) 0%, rgba(236, 240, 245, 0.80) 100%);
   --lg-track-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.96), inset 0 -1px 0 rgba(15, 23, 42, 0.06), 0 4px 16px -4px rgba(15, 23, 42, 0.12), 0 0 0 1px rgba(15, 23, 42, 0.06);
-  --lg-drop-fill: linear-gradient(180deg, rgba(255, 255, 255, 0.30) 0%, rgba(255, 255, 255, 0.06) 46%, rgba(255, 255, 255, 0.18) 100%);
-  --lg-drop-edge: inset 0 1.5px 0 rgba(255, 255, 255, 0.96), inset 0 -1.5px 0 rgba(255, 255, 255, 0.68), inset 0 6px 10px -6px rgba(15, 23, 42, 0.12), inset 0 -5px 10px -6px rgba(15, 23, 42, 0.10), 0 8px 22px -6px rgba(15, 23, 42, 0.20), 0 0 0 1px rgba(255, 255, 255, 0.60);
+  --cb-lens-bg: #f4f6f8;
+  --cb-lens-ink: #09090b;
   --lg-tab-active: #121212;
   --lg-tab-inactive: #475569;
   --lg-tap-ripple: radial-gradient(circle, rgba(20, 32, 42, 0.12) 0%, rgba(20, 32, 42, 0.04) 55%, transparent 72%);
@@ -177,10 +177,10 @@
   --lg-dock-active-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.06) 100%);
   --lg-dock-active-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.42), inset 0 -1px 0 rgba(255, 255, 255, 0.12), 0 4px 10px rgba(0, 0, 0, 0.30);
   --lg-dock-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.36), inset 0 -1px 0 rgba(255, 255, 255, 0.10), 0 18px 40px -14px rgba(0, 0, 0, 0.60);
-  --lg-track-bg: linear-gradient(180deg, rgba(22, 28, 40, 0.66) 0%, rgba(12, 16, 24, 0.56) 100%);
+  --lg-track-bg: linear-gradient(180deg, rgba(23, 28, 36, 0.88) 0%, rgba(19, 24, 32, 0.84) 100%);
   --lg-track-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), inset 0 -1px 0 rgba(0, 0, 0, 0.45), 0 4px 18px -4px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.08);
-  --lg-drop-fill: linear-gradient(180deg, rgba(255, 255, 255, 0.11) 0%, rgba(255, 255, 255, 0.02) 48%, rgba(255, 255, 255, 0.06) 100%);
-  --lg-drop-edge: inset 0 1.5px 0 rgba(255, 255, 255, 0.68), inset 0 -1px 0 rgba(255, 255, 255, 0.24), inset 0 6px 12px -7px rgba(255, 255, 255, 0.16), inset 0 -5px 10px -7px rgba(0, 0, 0, 0.45), 0 8px 22px -6px rgba(0, 0, 0, 0.52), 0 0 0 1px rgba(255, 255, 255, 0.20);
+  --cb-lens-bg: #171c24;
+  --cb-lens-ink: #fafafa;
   --lg-tab-active: #f5f5f7;
   --lg-tab-inactive: #a1a1aa;
   --lg-tap-ripple: radial-gradient(circle, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0.06) 55%, transparent 72%);
@@ -659,13 +659,21 @@
   transform: scale(0.975);
 }
 
-/* Apple-Inspired Liquid Glass Surface System (Clear Refraction + Fresnel Rim) */
+/* Apple-Inspired Liquid Glass Topbar Shell & Sibling Backdrop Layer (no nested backdrop-filter!) */
 .cb-liquid-bar {
   position: relative;
   border-radius: 26px;
+}
+
+.cb-liquid-bar-bg {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  z-index: 0;
+  pointer-events: none;
   background: var(--lg-bar-bg);
-  backdrop-filter: var(--lg-backdrop);
-  -webkit-backdrop-filter: var(--lg-backdrop);
+  backdrop-filter: blur(22px) saturate(180%);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
   box-shadow: var(--lg-bar-shadow);
   transition: box-shadow 260ms cubic-bezier(0.16, 1, 0.3, 1);
 }
@@ -678,8 +686,8 @@
   color: var(--lg-dock-ink);
 }
 
-/* Masked 1.25px Fresnel diagonal edge bevel + subtle chromatic glass dispersion */
-.cb-liquid-bar::before,
+/* Masked 1.25px Fresnel diagonal edge bevel + subtle glass dispersion */
+.cb-liquid-bar-bg::before,
 .cb-liquid-dock::before {
   content: "";
   position: absolute;
@@ -696,7 +704,7 @@
 }
 
 /* Cursor-tracking Fresnel specular glint strictly along the 1.25px outer glass rim */
-.cb-liquid-bar::after,
+.cb-liquid-bar-bg::after,
 .cb-liquid-dock::after {
   content: "";
   position: absolute;
@@ -718,7 +726,7 @@
   transition: opacity 260ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.cb-liquid-bar:hover::after,
+.cb-liquid-bar:hover .cb-liquid-bar-bg::after,
 .cb-liquid-dock:hover::after {
   opacity: 0.9;
 }
@@ -730,7 +738,7 @@
   border-radius: inherit;
   overflow: hidden;
   pointer-events: none;
-  z-index: 0;
+  z-index: 1;
 }
 
 .cb-liquid-optics::before {
@@ -827,79 +835,12 @@
   box-shadow: var(--lg-pill-shadow);
 }
 
-/* Liquid Glass Container Merge Layer (background silhouettes ONLY — never holds text) */
-.cb-glass-container {
-  position: relative;
-}
-
-.cb-glass-merge-layer {
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-  z-index: 1;
-  opacity: var(--lg-merge-op);
-  filter: url(#cb-liquid-merge);
-}
-
-.cb-glass-merge-blob {
-  background: var(--lg-merge-blob);
-  border-radius: 9999px;
-}
-
-/* Draggable Optical Liquid Glass Track & Clear Magnifying Droplet */
+/* Draggable Optical Liquid Glass Track (no backdrop-filter so child LiquidGlass refracts cleanly) */
 .cb-liquid-track {
   background: var(--lg-track-bg);
   box-shadow: var(--lg-track-shadow);
   overflow: visible;
   touch-action: none;
-}
-
-.cb-liquid-droplet {
-  position: relative;
-  will-change: transform;
-  background: var(--lg-drop-fill);
-  box-shadow: var(--lg-drop-edge);
-  backdrop-filter: blur(2px) saturate(185%) brightness(1.06);
-  -webkit-backdrop-filter: blur(2px) saturate(185%) brightness(1.06);
-  transition: box-shadow 220ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-@supports (backdrop-filter: url(#x)) {
-  .cb-liquid-droplet[data-refract="true"] {
-    backdrop-filter: var(--lg-refract-filter, blur(2px) saturate(185%) brightness(1.06));
-    -webkit-backdrop-filter: var(--lg-refract-filter, blur(2px) saturate(185%) brightness(1.06));
-  }
-}
-
-.cb-liquid-droplet[data-lifted="true"] {
-  box-shadow: var(--lg-drop-edge), 0 14px 28px -8px rgba(0, 0, 0, 0.35);
-}
-
-.cb-liquid-droplet::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  padding: 1.25px;
-  pointer-events: none;
-  background: linear-gradient(
-    135deg,
-    rgba(255, 255, 255, 0.78) 0%,
-    rgba(255, 255, 255, 0.16) 42%,
-    rgba(255, 255, 255, 0.08) 62%,
-    rgba(255, 255, 255, 0.52) 100%
-  );
-  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-  opacity: 0.78;
-  transition: opacity 200ms ease;
-}
-
-.cb-liquid-droplet[data-lifted="true"]::before {
-  opacity: 1;
 }
 
 /* Global Tactile Box/Card Tap-Response + Dynamic Hover Spotlight & 3D Tilt */
@@ -1205,13 +1146,10 @@
     translate: 0 -50% !important;
     transition: opacity 0.12s ease !important;
   }
-  .cb-liquid-bar::after,
+  .cb-liquid-bar-bg::after,
   .cb-liquid-dock::after,
   .cb-liquid-optics::after {
     display: none !important;
-  }
-  .cb-glass-merge-layer {
-    filter: none !important;
   }
   .cb-pane[data-tapped="true"],
   .cb-ocean[data-tapped="true"],

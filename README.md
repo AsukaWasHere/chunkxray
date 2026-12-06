@@ -1,5 +1,10 @@
 # ChunkXRay
+## Live Demo
 
+- **Web Dashboard (Vercel):** [https://chunkxray.vercel.app](https://chunkxray.vercel.app)
+- **API Engine Health (Render):** [https://chunkxray-api.onrender.com/api/health](https://chunkxray-api.onrender.com/api/health)
+
+> **Note on Live Lab:** The interactive dashboard (**Overview**, **Document X-Ray**, **Queries**, **Settings**, and JSON report uploads) loads instantly. The **Live Lab** backend runs on Render's free tier (`512 MB` RAM) and sleeps after 15 minutes of inactivity—on your first visit, please allow **50–60 seconds** for the Python engine to wake up. Free-tier cloud analysis runs in low-memory mode (PDF/Markdown parsing, chunking, structural damage detection, and BM25 search); run locally for full ONNX neural embeddings.
 **Slice. Measure. Diagnose.**
 
 Blindly setting `chunk_size=500` breaks tables in half, splits fenced code blocks mid-function, and strands headings from their paragraphs—and standard `Recall@K` scores alone never tell you *why* a query failed. ChunkXRay is an offline, deterministic Python CLI and single-file interactive HTML X-Ray debugger for RAG chunking and retrieval pipelines. It aligns every chunk, structural block, damage event, and evaluation span to exact character offsets inside normalized source text so you can measure structural destruction, benchmark sparse/dense/hybrid/reranked search side-by-side, and pinpoint root causes with verifiable numbers.

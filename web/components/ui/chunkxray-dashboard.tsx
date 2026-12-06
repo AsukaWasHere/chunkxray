@@ -35,8 +35,6 @@ import {
   Equaliser,
   InfoDot,
   Land,
-  LiquidGlassContainer,
-  LiquidGlassMergeFilter,
   MiniBars,
   MiniRing,
   PalettePicker,
@@ -185,7 +183,6 @@ export function ChunkXRayDashboard({
   // Upload & Toast feedback state
   const [toast, setToast] = useState<{ msg: string; tone: "good" | "bad" } | null>(null);
   const [dragActive, setDragActive] = useState(false);
-  const [hoveredDockIdx, setHoveredDockIdx] = useState<number | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const headerRef = useRef<HTMLElement>(null);
   const dockRef = useRef<HTMLElement>(null);
@@ -704,7 +701,6 @@ export function ChunkXRayDashboard({
         onPointerOut={handleRootPointerOut}
         onPointerLeave={clearHoveredCard}
       >
-        <LiquidGlassMergeFilter />
         <div className="cb-mesh" aria-hidden="true" />
 
         {/* Hidden file input triggered from Dock / Topbar / Dropzone */}
@@ -724,38 +720,9 @@ export function ChunkXRayDashboard({
         <aside
           ref={dockRef}
           onPointerMove={(e) => handleGlassPointerMove(dockRef, e)}
-          onMouseLeave={() => setHoveredDockIdx(null)}
           className="cb-liquid-dock hidden lg:flex fixed left-4 top-1/2 -translate-y-1/2 z-30 flex-col items-center gap-2 rounded-full p-2"
         >
           <div aria-hidden="true" className="cb-liquid-optics" />
-          <div aria-hidden="true" className="cb-glass-merge-layer">
-            <motion.div
-              className="cb-glass-merge-blob absolute left-2 top-2 h-10 w-10"
-              initial={false}
-              animate={{
-                y:
-                  (["overview", "live", "xray", "queries", "settings"].indexOf(activeTab) *
-                    48),
-              }}
-              transition={{ type: "spring", stiffness: 380, damping: 28 }}
-            />
-            {hoveredDockIdx !== null && (
-              <motion.div
-                className="cb-glass-merge-blob absolute left-2 top-2 h-10 w-10"
-                initial={{ opacity: 0, scale: 0.8 }}
-                animate={{
-                  opacity: 1,
-                  scale: 1,
-                  y:
-                    hoveredDockIdx < 5
-                      ? hoveredDockIdx * 48
-                      : 253 + (hoveredDockIdx - 5) * 48,
-                }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.18 }}
-              />
-            )}
-          </div>
           {(
             [
               { id: "overview", label: "Overview", icon: LayoutDashboard },
@@ -764,7 +731,7 @@ export function ChunkXRayDashboard({
               { id: "queries", label: "Queries", icon: Search },
               { id: "settings", label: "Settings", icon: Settings2 },
             ] as const
-          ).map((item, dockIdx) => {
+          ).map((item) => {
             const Icon = item.icon;
             const active = activeTab === item.id;
             return (
@@ -772,7 +739,6 @@ export function ChunkXRayDashboard({
                 key={item.id}
                 type="button"
                 aria-label={item.label}
-                onMouseEnter={() => setHoveredDockIdx(dockIdx)}
                 onClick={() => setActiveTab(item.id)}
                 className="cb-dock-btn relative z-[2] h-10 w-10 rounded-full grid place-items-center cursor-pointer"
                 style={{
@@ -791,7 +757,6 @@ export function ChunkXRayDashboard({
           <button
             type="button"
             aria-label="Load JSON Bundle"
-            onMouseEnter={() => setHoveredDockIdx(5)}
             onClick={() => fileInputRef.current?.click()}
             className="cb-dock-btn relative z-[2] h-10 w-10 rounded-full grid place-items-center opacity-75 cursor-pointer"
           >
@@ -801,7 +766,6 @@ export function ChunkXRayDashboard({
           <button
             type="button"
             aria-label="Toggle theme"
-            onMouseEnter={() => setHoveredDockIdx(6)}
             onClick={(e) => handleSetTheme(theme === "dark" ? "light" : "dark", e)}
             className="cb-dock-btn relative z-[2] h-10 w-10 rounded-full grid place-items-center opacity-75 cursor-pointer"
           >
@@ -849,81 +813,86 @@ export function ChunkXRayDashboard({
 
         {/* Main Workspace Container */}
         <div className="relative z-10 max-w-[1380px] mx-auto px-4 sm:px-6 lg:pl-20 pb-24 lg:pb-12 pt-4">
-          {/* Sticky Floating Liquid Glass Top Bar */}
+          {/* Sticky Floating Liquid Glass Top Bar (backdrop blur on sibling bg layer, never wrapping PillTabs) */}
           <header
             ref={headerRef}
             onPointerMove={(e) => handleGlassPointerMove(headerRef, e)}
-            className="cb-liquid-bar sticky top-3 z-30 px-4 sm:px-6 py-3 mb-5 flex flex-wrap items-center justify-between gap-4"
+            className="cb-liquid-bar sticky top-3 z-30 px-4 sm:px-6 py-3 mb-5"
           >
-            <div aria-hidden="true" className="cb-liquid-optics" />
+            <div aria-hidden="true" className="cb-liquid-bar-bg">
+              <div aria-hidden="true" className="cb-liquid-optics" />
+            </div>
 
-            <div className="relative z-[2] flex items-center gap-3 min-w-0">
-              <div className="cb-liquid-pill h-9 w-9 rounded-2xl grid place-items-center shrink-0">
-                <Activity className="h-4 w-4" />
-              </div>
-              <div className="min-w-0">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-sm sm:text-base font-bold tracking-tight truncate" style={{ color: "var(--ink)" }}>
-                    {bundle.report.dataset_name}
-                  </span>
-                  <span
-                    className="cb-liquid-well inline-flex items-center rounded-full px-2.5 py-0.5 font-mono text-[10px] font-semibold"
-                    style={{ color: "var(--ink-2)" }}
-                  >
-                    ChunkXRay v{bundle.app_version ?? "0.1.0"}
-                  </span>
+            <div className="relative z-[2] w-full flex flex-wrap items-center justify-between gap-4">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="cb-liquid-pill h-9 w-9 rounded-2xl grid place-items-center shrink-0">
+                  <Activity className="h-4 w-4" />
                 </div>
-                <p className="text-xs truncate" style={{ color: "var(--ink-3)" }}>
-                  {bundle.app_tagline ?? "Slice. Measure. Diagnose."}
-                </p>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-sm sm:text-base font-bold tracking-tight truncate" style={{ color: "var(--ink)" }}>
+                      {bundle.report.dataset_name}
+                    </span>
+                    <span
+                      className="cb-liquid-well inline-flex items-center rounded-full px-2.5 py-0.5 font-mono text-[10px] font-semibold"
+                      style={{ color: "var(--ink-2)" }}
+                    >
+                      ChunkXRay v{bundle.app_version ?? "0.1.0"}
+                    </span>
+                  </div>
+                  <p className="text-xs truncate" style={{ color: "var(--ink-3)" }}>
+                    {bundle.app_tagline ?? "Slice. Measure. Diagnose."}
+                  </p>
+                </div>
               </div>
-            </div>
 
-            <div className="relative z-[2] hidden md:flex items-center">
-              <PillTabs<MainTab>
-                value={activeTab}
-                onChange={setActiveTab}
-                tabs={[
-                  { id: "overview", label: "Overview", icon: LayoutGrid },
-                  { id: "live", label: "Live Lab", icon: FlaskConical },
-                  { id: "xray", label: "Document X-Ray", icon: ScanText },
-                  { id: "queries", label: "Queries", badge: issueBadgeCount, icon: ListFilter },
-                  { id: "settings", label: "Settings", icon: Settings2 },
-                ]}
-              />
-            </div>
+              <div className="hidden md:flex items-center">
+                <PillTabs<MainTab>
+                  value={activeTab}
+                  onChange={setActiveTab}
+                  theme={theme}
+                  tabs={[
+                    { id: "overview", label: "Overview", icon: LayoutGrid },
+                    { id: "live", label: "Live Lab", icon: FlaskConical },
+                    { id: "xray", label: "Document X-Ray", icon: ScanText },
+                    { id: "queries", label: "Queries", badge: issueBadgeCount, icon: ListFilter },
+                    { id: "settings", label: "Settings", icon: Settings2 },
+                  ]}
+                />
+              </div>
 
-            <LiquidGlassContainer className="relative z-[2]">
-              <span
-                className="cb-liquid-well inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-mono"
-                style={{ color: "var(--ink-2)" }}
-              >
-                <span className="h-2 w-2 rounded-full" style={{ background: "var(--good)" }} />
-                {bundle.report.doc_count} docs &middot; {bundle.report.query_count} queries
-              </span>
-              {isLiveUpload && (
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <span
+                  className="cb-liquid-well inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-mono"
+                  style={{ color: "var(--ink-2)" }}
+                >
+                  <span className="h-2 w-2 rounded-full" style={{ background: "var(--good)" }} />
+                  {bundle.report.doc_count} docs &middot; {bundle.report.query_count} queries
+                </span>
+                {isLiveUpload && (
+                  <button
+                    type="button"
+                    onClick={handleResetDemo}
+                    className="cb-btn cb-glass-btn rounded-full px-3 py-1 text-xs font-medium cursor-pointer"
+                  >
+                    Live Upload &middot; Reset Demo
+                  </button>
+                )}
                 <button
                   type="button"
-                  onClick={handleResetDemo}
-                  className="cb-btn cb-glass-btn rounded-full px-3 py-1 text-xs font-medium cursor-pointer"
+                  onClick={() => {
+                    setSettingsTab("upload");
+                    setActiveTab("settings");
+                  }}
+                  className="cb-btn-ink cb-btn-up cb-liquid-pill rounded-full px-3.5 py-1.5 text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5"
                 >
-                  Live Upload &middot; Reset Demo
+                  <span className="cb-up-glyph">
+                    <Upload className="h-3.5 w-3.5" />
+                  </span>
+                  <span>Load JSON</span>
                 </button>
-              )}
-              <button
-                type="button"
-                onClick={() => {
-                  setSettingsTab("upload");
-                  setActiveTab("settings");
-                }}
-                className="cb-btn-ink cb-btn-up cb-liquid-pill rounded-full px-3.5 py-1.5 text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5"
-              >
-                <span className="cb-up-glyph">
-                  <Upload className="h-3.5 w-3.5" />
-                </span>
-                <span>Load JSON</span>
-              </button>
-            </LiquidGlassContainer>
+              </div>
+            </div>
           </header>
 
           {/* OVERVIEW VIEW */}
