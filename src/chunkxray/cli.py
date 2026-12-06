@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 from typing import Annotated
 
@@ -956,6 +957,22 @@ def diagnose_cmd(
         console.print(warn_table)
 
 
+def _resolve_serve_port(port: int | None) -> int:
+    """Resolve the TCP port from --port, the PORT env var, or default 8000."""
+    if port is not None:
+        return port
+    raw = os.environ.get("PORT", "").strip()
+    if not raw:
+        return 8000
+    try:
+        parsed = int(raw)
+    except ValueError as exc:
+        raise typer.BadParameter(f"Invalid PORT environment variable: '{raw}'.") from exc
+    if not 1 <= parsed <= 65535:
+        raise typer.BadParameter(f"PORT environment variable out of range (1-65535): {parsed}.")
+    return parsed
+
+
 @app.command("serve")
 def serve_cmd(
     host: Annotated[
@@ -963,16 +980,24 @@ def serve_cmd(
         typer.Option("--host", help="Bind address (defaults strictly to local 127.0.0.1)."),
     ] = "127.0.0.1",
     port: Annotated[
-        int,
-        typer.Option("--port", min=1, max=65535, help="Local TCP port to listen on."),
-    ] = 8000,
+        int | None,
+        typer.Option(
+            "--port",
+            min=1,
+            max=65535,
+            help="TCP port to listen on (defaults to PORT env var or 8000).",
+        ),
+    ] = None,
 ) -> None:
-    """Start the local-only FastAPI backend powering Live Lab in the web UI."""
+    """Start the FastAPI backend powering Live Lab in the web UI."""
     import uvicorn
 
     from chunkxray.server import create_app
 
+    resolved_port = _resolve_serve_port(port)
     console = Console()
-    console.print(f"[bold cyan]ChunkXRay Local Engine[/] starting on [bold]http://{host}:{port}[/]")
+    console.print(
+        f"[bold cyan]ChunkXRay Engine[/] starting on [bold]http://{host}:{resolved_port}[/]"
+    )
     console.print("[dim]100% local & private — uploaded files never leave your machine.[/dim]")
-    uvicorn.run(create_app(), host=host, port=port, log_level="info")
+    uvicorn.run(create_app(), host=host, port=resolved_port, log_level="info")

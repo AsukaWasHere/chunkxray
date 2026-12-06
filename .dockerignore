@@ -1,0 +1,11 @@
+.venv/
+web/
+.git/
+tmp/
+tests/
+__pycache__/
+*.py[cod]
+.chunkxray_cache/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/

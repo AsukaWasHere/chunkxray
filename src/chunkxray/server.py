@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import tempfile
 import threading
 import time
@@ -60,10 +61,33 @@ from chunkxray.retrieval.rerank import MockRerankerBackend
 
 MAX_FILES_PER_UPLOAD = 10
 MAX_FILE_BYTES = 25 * 1024 * 1024
+LOW_MEMORY_MAX_FILE_BYTES = 10 * 1024 * 1024
 MAX_LIVE_SESSIONS = 3
+LOW_MEMORY_MAX_LIVE_SESSIONS = 1
 ALLOWED_DOC_EXTENSIONS = {".pdf", ".md", ".markdown", ".txt"}
 ALLOWED_EVAL_EXTENSIONS = {".yaml", ".yml", ".json"}
 LOCAL_CORS_ORIGINS = ["http://localhost:3000", "http://127.0.0.1:3000"]
+
+
+def get_allowed_cors_origins() -> list[str]:
+    """Return allowed CORS origins from CHUNKXRAY_ALLOWED_ORIGINS plus local defaults."""
+    origins: list[str] = list(LOCAL_CORS_ORIGINS)
+    raw = os.environ.get("CHUNKXRAY_ALLOWED_ORIGINS", "")
+    for item in raw.split(","):
+        cleaned = item.strip().rstrip("/")
+        if cleaned and cleaned not in origins:
+            origins.append(cleaned)
+    return origins
+
+
+def is_low_memory_mode() -> bool:
+    """Return True when CHUNKXRAY_LOW_MEMORY=1 restricts memory usage for small hosts."""
+    return os.environ.get("CHUNKXRAY_LOW_MEMORY", "").strip().lower() in {
+        "1",
+        "true",
+        "yes",
+        "on",
+    }
 
 
 @dataclass
@@ -409,15 +433,20 @@ def _run_playground_query(
 
 
 def create_app(*, cache_dir: Path | None = DEFAULT_CACHE_DIR) -> FastAPI:
-    """Create the local-only FastAPI application for ChunkXRay Live Lab."""
+    """Create the FastAPI application for ChunkXRay Live Lab."""
+    low_memory = is_low_memory_mode()
+    max_file_bytes = LOW_MEMORY_MAX_FILE_BYTES if low_memory else MAX_FILE_BYTES
+    max_file_mb = max_file_bytes // (1024 * 1024)
+    max_live_sessions = LOW_MEMORY_MAX_LIVE_SESSIONS if low_memory else MAX_LIVE_SESSIONS
+
     app = FastAPI(
         title="ChunkXRay Local API",
         version=__version__,
-        description="Local-only ingestion, structural audit, and retrieval X-Ray server.",
+        description="Local-first ingestion, structural audit, and retrieval X-Ray server.",
     )
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=LOCAL_CORS_ORIGINS,
+        allow_origins=get_allowed_cors_origins(),
         allow_credentials=False,
         allow_methods=["GET", "POST", "OPTIONS"],
         allow_headers=["*"],
@@ -441,7 +470,7 @@ def create_app(*, cache_dir: Path | None = DEFAULT_CACHE_DIR) -> FastAPI:
         with sessions_lock:
             sessions[session.session_id] = session
             sessions.move_to_end(session.session_id)
-            while len(sessions) > MAX_LIVE_SESSIONS:
+            while len(sessions) > max_live_sessions:
                 sessions.popitem(last=False)
 
     @app.get("/api/health")
@@ -453,6 +482,7 @@ def create_app(*, cache_dir: Path | None = DEFAULT_CACHE_DIR) -> FastAPI:
             "version": __version__,
             "default_embedding_model": DEFAULT_FASTEMBED_MODEL,
             "active_sessions": active,
+            "low_memory_mode": low_memory,
         }
 
     @app.post("/api/analyze")
@@ -465,7 +495,7 @@ def create_app(*, cache_dir: Path | None = DEFAULT_CACHE_DIR) -> FastAPI:
         chunk_size: Annotated[int, Form()] = 400,
         chunk_overlap: Annotated[int, Form()] = 50,
         top_k: Annotated[int, Form()] = 3,
-        use_mock_models: Annotated[bool, Form()] = False,
+        use_mock_models: Annotated[bool | None, Form()] = None,
     ) -> dict[str, object]:
         if not files:
             raise HTTPException(status_code=400, detail="Upload at least one document.")
@@ -475,6 +505,7 @@ def create_app(*, cache_dir: Path | None = DEFAULT_CACHE_DIR) -> FastAPI:
                 detail=f"At most {MAX_FILES_PER_UPLOAD} files can be analyzed per run.",
             )
 
+        resolved_use_mock = low_memory if use_mock_models is None else use_mock_models
         strategy_list = [s.strip() for s in strategies.split(",") if s.strip()]
         retriever_raw = [r.strip() for r in retrievers.split(",") if r.strip()]
         try:
@@ -485,8 +516,8 @@ def create_app(*, cache_dir: Path | None = DEFAULT_CACHE_DIR) -> FastAPI:
                 chunk_size=chunk_size,
                 chunk_overlap=chunk_overlap,
                 top_k=top_k,
-                use_mock_models=use_mock_models,
-                cache_dir=None if use_mock_models else cache_dir,
+                use_mock_models=resolved_use_mock,
+                cache_dir=None if resolved_use_mock else cache_dir,
             )
             for s_name in exp_config.strategies:
                 get_chunker(s_name)
@@ -541,10 +572,13 @@ def create_app(*, cache_dir: Path | None = DEFAULT_CACHE_DIR) -> FastAPI:
                 unique_name = _dedupe_filename(clean_name, seen_names)
                 data = await upload.read()
                 await upload.close()
-                if len(data) > MAX_FILE_BYTES:
+                if len(data) > max_file_bytes:
                     raise HTTPException(
                         status_code=413,
-                        detail=f"File '{clean_name}' exceeds the 25 MB per-file upload limit.",
+                        detail=(
+                            f"File '{clean_name}' exceeds the "
+                            f"{max_file_mb} MB per-file upload limit."
+                        ),
                     )
                 (docs_dir / unique_name).write_bytes(data)
 
@@ -552,10 +586,13 @@ def create_app(*, cache_dir: Path | None = DEFAULT_CACHE_DIR) -> FastAPI:
                 clean_eval = _sanitize_filename(eval_file.filename, ALLOWED_EVAL_EXTENSIONS)
                 eval_bytes = await eval_file.read()
                 await eval_file.close()
-                if len(eval_bytes) > MAX_FILE_BYTES:
+                if len(eval_bytes) > max_file_bytes:
                     raise HTTPException(
                         status_code=413,
-                        detail=f"Eval file '{clean_eval}' exceeds the 25 MB upload limit.",
+                        detail=(
+                            f"Eval file '{clean_eval}' exceeds the "
+                            f"{max_file_mb} MB upload limit."
+                        ),
                     )
                 eval_disk_path = tmp_root / clean_eval
                 eval_disk_path.write_bytes(eval_bytes)
@@ -564,7 +601,7 @@ def create_app(*, cache_dir: Path | None = DEFAULT_CACHE_DIR) -> FastAPI:
                 except ValueError as exc:
                     raise HTTPException(status_code=400, detail=str(exc)) from exc
 
-            ingest_bundle = load_documents(docs_dir, max_file_mb=25)
+            ingest_bundle = load_documents(docs_dir, max_file_mb=max_file_mb)
             if not ingest_bundle.documents:
                 reasons = (
                     "; ".join(f"{w.path}: {w.reason}" for w in ingest_bundle.skipped)
